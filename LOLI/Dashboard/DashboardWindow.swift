@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-@MainActor
 class DashboardWindowController {
     private var window: NSWindow?
 

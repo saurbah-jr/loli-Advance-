@@ -63,6 +63,79 @@ class SessionStore: ObservableObject {
         return recent.map(\.focusedSeconds).reduce(0, +) / 60
     }
 
+    // MARK: - Chart Data
+
+    struct DailyStats: Identifiable {
+        let id = UUID()
+        let date: Date
+        let label: String
+        let focusedMinutes: Int
+        let distractedMinutes: Int
+        let distractionCount: Int
+        let focusScore: Double
+        let sessionCount: Int
+    }
+
+    func dailyStats(days: Int = 7) -> [DailyStats] {
+        let calendar = Calendar.current
+        var result: [DailyStats] = []
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEE"
+
+        for i in (0..<days).reversed() {
+            let date = calendar.date(byAdding: .day, value: -i, to: Date())!
+            let dayStart = calendar.startOfDay(for: date)
+            let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)!
+
+            let daySessions = sessions.filter { $0.startTime >= dayStart && $0.startTime < dayEnd }
+            let focused = daySessions.map(\.focusedSeconds).reduce(0, +)
+            let total = daySessions.map(\.totalDurationSeconds).reduce(0, +)
+            let distractions = daySessions.map(\.distractionCount).reduce(0, +)
+            let score: Double = daySessions.isEmpty ? 0 :
+                daySessions.filter { $0.totalDurationSeconds > 0 }.map(\.focusScore).reduce(0, +) /
+                max(1, Double(daySessions.filter { $0.totalDurationSeconds > 0 }.count))
+
+            result.append(DailyStats(
+                date: dayStart,
+                label: formatter.string(from: date),
+                focusedMinutes: focused / 60,
+                distractedMinutes: max(0, (total - focused)) / 60,
+                distractionCount: distractions,
+                focusScore: score,
+                sessionCount: daySessions.count
+            ))
+        }
+        return result
+    }
+
+    struct HourlyDistraction: Identifiable {
+        let id = UUID()
+        let hour: Int
+        let label: String
+        let count: Int
+    }
+
+    func hourlyDistractions(days: Int = 7) -> [HourlyDistraction] {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date())!
+        let recent = sessions.filter { $0.startTime >= cutoff }
+
+        var hourCounts: [Int: Int] = [:]
+        for session in recent {
+            for distraction in session.distractions {
+                let hour = Calendar.current.component(.hour, from: distraction.timestamp)
+                hourCounts[hour, default: 0] += 1
+            }
+        }
+
+        return (6...23).map { hour in
+            HourlyDistraction(
+                hour: hour,
+                label: String(format: "%d", hour),
+                count: hourCounts[hour] ?? 0
+            )
+        }
+    }
+
     // MARK: - Persistence
 
     private func load() {

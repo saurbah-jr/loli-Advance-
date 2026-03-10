@@ -1,11 +1,15 @@
 import SwiftUI
 
 private let pixelFont = "VT323-Regular"
+private let darkText = Color.black.opacity(0.75)
+private let mutedText = Color.black.opacity(0.45)
+private let subtleText = Color.black.opacity(0.3)
 
 struct LOLIExpandedView: View {
     @ObservedObject var timerState: TimerState
     @ObservedObject var soundEngine: SoundEngine
     @ObservedObject var notchController: NotchController
+    @ObservedObject var lofiPlayer: LofiPlayer
     var onToggle: () -> Void
     @State private var isHovering = false
 
@@ -17,21 +21,78 @@ struct LOLIExpandedView: View {
                         notchController.showOnboarding = false
                     }
                 } else if timerState.showPopover {
-                    TimerPopoverView(timerState: timerState, soundEngine: soundEngine)
+                    TimerPopoverView(timerState: timerState, soundEngine: soundEngine, lofiPlayer: lofiPlayer)
                 } else {
                     RobotEyesView(mood: timerState.mood, phase: timerState.distractionPhase)
                         .frame(width: 170, height: 70)
 
                     if timerState.isRunning {
-                        // Show session name above timer
+                        // Session name
                         if !timerState.sessionName.isEmpty && timerState.distractionPhase == .none {
                             Text(timerState.sessionName)
                                 .font(.custom(pixelFont, size: 14))
-                                .foregroundColor(.white.opacity(0.5))
+                                .foregroundColor(mutedText)
                                 .lineLimit(1)
                         }
+
+                        // Timer display
                         timerDisplay
                             .onTapGesture { onToggle() }
+
+                        // Lofi controls + credit row
+                        if timerState.distractionPhase == .none {
+                            HStack(spacing: 8) {
+                                // Lofi toggle
+                                Button {
+                                    lofiPlayer.toggle()
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text("🎧")
+                                            .font(.system(size: 9))
+                                        Text(lofiPlayer.isPlaying ? "STOP" : "LOFI")
+                                            .font(.custom(pixelFont, size: 11))
+                                    }
+                                    .foregroundColor(lofiPlayer.isPlaying ? darkText : subtleText)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(Color.black.opacity(lofiPlayer.isPlaying ? 0.08 : 0.03))
+                                    )
+                                }
+                                .buttonStyle(.plain)
+
+                                // Skip station
+                                if lofiPlayer.isPlaying {
+                                    Button {
+                                        lofiPlayer.nextStation()
+                                    } label: {
+                                        Text("⏭")
+                                            .font(.system(size: 9))
+                                            .padding(.horizontal, 4)
+                                            .padding(.vertical, 2)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .fill(Color.black.opacity(0.03))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    // Station name
+                                    Text(lofiPlayer.currentStation?.name ?? "")
+                                        .font(.custom(pixelFont, size: 10))
+                                        .foregroundColor(subtleText)
+                                }
+
+                                Spacer()
+
+                                // Credit
+                                Text("Made with \u{2764}\u{FE0F} Litt")
+                                    .font(.custom(pixelFont, size: 10))
+                                    .foregroundColor(subtleText)
+                            }
+                            .padding(.top, 2)
+                        }
                     }
 
                     if !timerState.cameraAuthorized {
@@ -42,13 +103,14 @@ struct LOLIExpandedView: View {
 
             if timerState.isRunning {
                 Button {
+                    lofiPlayer.stop()
                     timerState.stop()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(mutedText)
                         .frame(width: 16, height: 16)
-                        .background(.white.opacity(0.1), in: Circle())
+                        .background(Color.black.opacity(0.06), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .opacity(isHovering ? 1 : 0)
@@ -65,12 +127,11 @@ struct LOLIExpandedView: View {
 
     @ViewBuilder
     private var timerDisplay: some View {
-        let showTime = timerState.isRunning
-
-        if showTime {
+        if timerState.isRunning {
+            let isDistracted = timerState.distractionPhase == .angry || timerState.distractionPhase == .critical
             Text(timerState.displayText)
                 .font(.custom(pixelFont, size: 29))
-                .foregroundColor(timerState.displayColor)
+                .foregroundColor(isDistracted ? timerState.displayColor : darkText)
                 .shadow(color: timerState.distractionPhase == .critical
                     ? Color.red.opacity(0.6) : .clear,
                     radius: timerState.distractionPhase == .critical ? 8 : 0)
@@ -157,7 +218,7 @@ struct LOLICompactTrailingView: View {
         if timerState.isRunning {
             Text(timerState.displayText)
                 .font(.custom(pixelFont, size: 20))
-                .foregroundColor(timerState.displayColor)
+                .foregroundColor(darkText)
                 .onTapGesture { onToggle() }
         }
     }

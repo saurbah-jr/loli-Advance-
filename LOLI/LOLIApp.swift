@@ -17,7 +17,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var notchController: NotchController?
     private let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
-    private let dashboardWindow = DashboardWindowController()
+    private var dashboardWindow: DashboardWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Register bundled fonts (ATSApplicationFontsPath is iOS-only)
@@ -58,7 +58,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openDashboard() {
         guard let controller = notchController else { return }
-        dashboardWindow.show(sessionStore: controller.sessionStore)
+        if dashboardWindow == nil {
+            dashboardWindow = DashboardWindowController()
+        }
+        dashboardWindow?.show(sessionStore: controller.sessionStore)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

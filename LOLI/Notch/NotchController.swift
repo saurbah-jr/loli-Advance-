@@ -14,6 +14,7 @@ class NotchController: ObservableObject {
     let focusDetector = FocusDetector()
     let focusMoodController = FocusMoodController()
     let soundEngine = SoundEngine()
+    let lofiPlayer = LofiPlayer()
     let sessionStore = SessionStore()
     let appSwitchTracker = AppSwitchTracker()
 
@@ -31,7 +32,7 @@ class NotchController: ObservableObject {
             hoverBehavior: [.keepVisible],
             style: .auto
         ) {
-            LOLIExpandedView(timerState: self.timerState, soundEngine: self.soundEngine, notchController: self, onToggle: { self.toggleMode() })
+            LOLIExpandedView(timerState: self.timerState, soundEngine: self.soundEngine, notchController: self, lofiPlayer: self.lofiPlayer, onToggle: { self.toggleMode() })
         } compactLeading: {
             LOLICompactLeadingView(timerState: self.timerState, onToggle: { self.toggleMode() })
         } compactTrailing: {
