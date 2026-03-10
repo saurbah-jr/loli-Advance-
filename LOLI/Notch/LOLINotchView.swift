@@ -23,6 +23,13 @@ struct LOLIExpandedView: View {
                         .frame(width: 170, height: 70)
 
                     if timerState.isRunning {
+                        // Show session name above timer
+                        if !timerState.sessionName.isEmpty && timerState.distractionPhase == .none {
+                            Text(timerState.sessionName)
+                                .font(.custom(pixelFont, size: 14))
+                                .foregroundColor(.white.opacity(0.5))
+                                .lineLimit(1)
+                        }
                         timerDisplay
                             .onTapGesture { onToggle() }
                     }

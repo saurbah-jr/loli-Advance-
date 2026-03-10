@@ -22,8 +22,15 @@ class TimerState: ObservableObject {
     @Published var distractionPhase: DistractionPhase = .none
     @Published var frozen: Bool = false
 
+    // Session naming
+    @Published var sessionName: String = ""
+
     private var timer: Timer?
+    private var elapsedWhileFocused: Int = 0
+    private var totalElapsed: Int = 0
     var onComplete: (() -> Void)?
+    var onSessionStart: ((String) -> Void)?
+    var onSessionEnd: ((Bool, Int, Int) -> Void)? // (completed, focusedSecs, totalSecs)
 
     var isRunning: Bool { mode == .running }
 
@@ -68,7 +75,10 @@ class TimerState: ObservableObject {
         showPopover = false
         frozen = false
         distractionPhase = .none
+        elapsedWhileFocused = 0
+        totalElapsed = 0
         startTicking()
+        onSessionStart?(sessionName)
         Analytics.track("timerStarted", parameters: ["hasCountdown": "true"])
     }
 
@@ -79,19 +89,24 @@ class TimerState: ObservableObject {
         showPopover = false
         frozen = false
         distractionPhase = .none
+        elapsedWhileFocused = 0
+        totalElapsed = 0
         startTicking()
+        onSessionStart?(sessionName)
         Analytics.track("timerStarted", parameters: ["hasCountdown": "false"])
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        onSessionEnd?(false, elapsedWhileFocused, totalElapsed)
         mode = .idle
         remainingSeconds = 0
         totalSeconds = 0
         frozen = false
         distractionPhase = .none
         showPopover = true
+        sessionName = ""
     }
 
     func resetTimer() {
@@ -112,6 +127,7 @@ class TimerState: ObservableObject {
         mood = .happy
         frozen = false
         distractionPhase = .none
+        onSessionEnd?(true, elapsedWhileFocused, totalElapsed)
         Analytics.track("timerCompleted")
         onComplete?()
 
@@ -119,6 +135,7 @@ class TimerState: ObservableObject {
             self?.mood = .normal
             self?.mode = .idle
             self?.showPopover = true
+            self?.sessionName = ""
         }
     }
 
@@ -132,7 +149,9 @@ class TimerState: ObservableObject {
     }
 
     private func tick() {
+        totalElapsed += 1
         guard !frozen else { return }
+        elapsedWhileFocused += 1
 
         if totalSeconds > 0 {
             if remainingSeconds > 0 {

@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import DynamicNotchKit
+import UserNotifications
 
 @MainActor
 class NotchController: ObservableObject {
@@ -13,7 +14,10 @@ class NotchController: ObservableObject {
     let focusDetector = FocusDetector()
     let focusMoodController = FocusMoodController()
     let soundEngine = SoundEngine()
+    let sessionStore = SessionStore()
+    let appSwitchTracker = AppSwitchTracker()
 
+    private var currentSession: FocusSession?
     private var focusUpdateTimer: Timer?
     private var cameraRecheckTimer: Timer?
     private var sleepObserver: Any?
@@ -42,6 +46,8 @@ class NotchController: ObservableObject {
         setupFocusLoop()
         setupCameraRecheck()
         setupSleepWake()
+        setupSessionTracking()
+        setupAppSwitchTracking()
         NotificationManager.requestPermission()
         soundEngine.setup()
 
@@ -50,6 +56,7 @@ class NotchController: ObservableObject {
             guard let self else { return }
             self.soundEngine.playTimerReset()
             self.timerState.resetTimer()
+            self.currentSession?.timerResetCount += 1
         }
 
         // Wire user returned after distraction — auto-restart + chime + happy
@@ -88,6 +95,63 @@ class NotchController: ObservableObject {
         }
     }
 
+    // MARK: - Session Tracking
+
+    private func setupSessionTracking() {
+        timerState.onSessionStart = { [weak self] name in
+            guard let self else { return }
+            self.currentSession = FocusSession(name: name)
+            self.appSwitchTracker.startTracking()
+        }
+
+        timerState.onSessionEnd = { [weak self] completed, focusedSecs, totalSecs in
+            guard let self, var session = self.currentSession else { return }
+            session.endTime = Date()
+            session.completed = completed
+            session.focusedSeconds = focusedSecs
+            session.totalDurationSeconds = totalSecs
+            self.sessionStore.save(session)
+            self.currentSession = nil
+            self.appSwitchTracker.stopTracking()
+        }
+    }
+
+    // MARK: - App Switch Tracking
+
+    private func setupAppSwitchTracking() {
+        appSwitchTracker.onAppSwitch = { [weak self] from, to in
+            guard let self, self.timerState.isRunning else { return }
+
+            // Record the distraction
+            let record = DistractionRecord(fromApp: from, toApp: to, type: .appSwitch)
+            self.currentSession?.distractions.append(record)
+            self.currentSession?.distractionCount += 1
+
+            // Send alert notification
+            self.sendDistractionAlert(toApp: to)
+        }
+    }
+
+    private func sendDistractionAlert(toApp: String) {
+        // Play a warning sound
+        soundEngine.playTimerReset()
+
+        // Send a system notification
+        let content = UNMutableNotificationContent()
+        content.title = "LOLI: Stay Focused!"
+        content.body = "You switched to \(toApp). Get back to \"\(currentSession?.name ?? "your task")\"!"
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "distraction-\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    // MARK: - Camera
+
     private func setupCamera() {
         cameraManager.onFrame = { [weak self] buffer in
             self?.focusDetector.processFrame(buffer)
@@ -110,6 +174,13 @@ class NotchController: ObservableObject {
                 guard self.timerState.isRunning else { return }
 
                 let newPhase = self.focusMoodController.phase
+
+                // Track look-away distractions
+                if newPhase == .angry && self.lastPhase != .angry {
+                    let record = DistractionRecord(fromApp: "", toApp: "", type: .lookAway)
+                    self.currentSession?.distractions.append(record)
+                    self.currentSession?.distractionCount += 1
+                }
 
                 // Freeze timer when distracted (any phase beyond none)
                 self.timerState.frozen = newPhase != .none
@@ -153,6 +224,7 @@ class NotchController: ObservableObject {
 
     func cleanup() {
         cameraManager.stop()
+        appSwitchTracker.stopTracking()
         focusUpdateTimer?.invalidate()
         cameraRecheckTimer?.invalidate()
         if let activateObserver { NotificationCenter.default.removeObserver(activateObserver) }

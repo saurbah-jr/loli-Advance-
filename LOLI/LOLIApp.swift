@@ -17,6 +17,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var notchController: NotchController?
     private let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    private let dashboardWindow = DashboardWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Register bundled fonts (ATSApplicationFontsPath is iOS-only)
@@ -40,6 +41,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = NSImage(systemSymbolName: "eyes", accessibilityDescription: "LOLI")
         }
         let menu = NSMenu()
+        let dashboardItem = NSMenuItem(title: "Focus Dashboard", action: #selector(openDashboard), keyEquivalent: "d")
+        dashboardItem.target = self
+        menu.addItem(dashboardItem)
+        menu.addItem(NSMenuItem.separator())
         let checkForUpdates = NSMenuItem(title: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
         checkForUpdates.target = updaterController
         menu.addItem(checkForUpdates)
@@ -49,6 +54,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         notchController = NotchController()
         notchController?.show()
+    }
+
+    @objc private func openDashboard() {
+        guard let controller = notchController else { return }
+        dashboardWindow.show(sessionStore: controller.sessionStore)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -15,6 +15,22 @@ struct TimerPopoverView: View {
             RobotEyesView(mood: timerState.mood, phase: .none)
                 .frame(width: 120, height: 50)
 
+            // Session name input
+            TextField("What are you focusing on?", text: $timerState.sessionName)
+                .font(.custom(pixelFont, size: 15))
+                .foregroundColor(.white)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.white.opacity(0.06))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                )
+
             if showCustom {
                 customTimerPicker
             } else {
