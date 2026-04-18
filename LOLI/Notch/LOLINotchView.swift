@@ -21,7 +21,12 @@ struct LOLIExpandedView: View {
                         notchController.showOnboarding = false
                     }
                 } else if timerState.showPopover {
-                    TimerPopoverView(timerState: timerState, soundEngine: soundEngine, lofiPlayer: lofiPlayer)
+                    TimerPopoverView(
+                        timerState: timerState,
+                        soundEngine: soundEngine,
+                        lofiPlayer: lofiPlayer,
+                        sessionStore: notchController.sessionStore
+                    )
                 } else {
                     RobotEyesView(mood: timerState.mood, phase: timerState.distractionPhase)
                         .frame(width: 170, height: 70)

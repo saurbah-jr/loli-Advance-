@@ -52,7 +52,15 @@ extension View {
 
 struct DashboardView: View {
     @ObservedObject var store: SessionStore
+    @ObservedObject var detoxTracker: DetoxTracker
+    @ObservedObject var userProtocolStore: UserProtocolStore
     @State private var selectedTab = 0
+    @State private var lastReportPath: String? = nil
+    @State private var newProtocolName: String = ""
+    @State private var newProtocolDays: Int = 21
+    @State private var newProtocolEmoji: String = "🛡️"
+    @State private var showAddProtocol: Bool = false
+    @State private var showDailyGreeting: Bool = DailyGreeting.shouldShow
 
     var body: some View {
         ZStack {
@@ -146,6 +154,7 @@ struct DashboardView: View {
                     tabButton("HISTORY", index: 1)
                     tabButton("DISTRACTIONS", index: 2)
                     tabButton("FOCUS HACKS", index: 3)
+                    tabButton("LIFE OS", index: 4)
                 }
                 .glassCard(cornerRadius: 10, padding: 4)
                 .padding(.horizontal, 20)
@@ -158,6 +167,7 @@ struct DashboardView: View {
                     case 1: historyView
                     case 2: distractionsView
                     case 3: focusHacksView
+                    case 4: lifeOSView
                     default: todayView
                     }
                 }
@@ -278,6 +288,19 @@ struct DashboardView: View {
                     "Focused": Color.green.opacity(0.65),
                     "Distracted": Color.red.opacity(0.45)
                 ])
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
                 .frame(height: 200)
 
                 HStack(spacing: 20) {
@@ -318,6 +341,19 @@ struct DashboardView: View {
                 }
                 .chartYScale(domain: 0...100)
                 .chartYAxisLabel("Score %")
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
                 .frame(height: 180)
             }
 
@@ -338,6 +374,19 @@ struct DashboardView: View {
                     .cornerRadius(5)
                 }
                 .chartYAxisLabel("Count")
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
                 .frame(height: 160)
             }
 
@@ -377,6 +426,18 @@ struct DashboardView: View {
                         }
                     }
                     .chartXAxisLabel("Times Switched")
+                    .chartXAxis {
+                        AxisMarks { _ in
+                            AxisValueLabel()
+                                .foregroundStyle(secondaryText)
+                        }
+                    }
+                    .chartYAxis {
+                        AxisMarks { _ in
+                            AxisValueLabel()
+                                .foregroundStyle(secondaryText)
+                        }
+                    }
                     .frame(height: CGFloat(min(topApps.count, 6)) * 40 + 40)
                 }
             }
@@ -397,6 +458,19 @@ struct DashboardView: View {
                 }
                 .chartXAxisLabel("Hour of Day")
                 .chartYAxisLabel("Distractions")
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel()
+                            .foregroundStyle(secondaryText)
+                    }
+                }
                 .frame(height: 160)
 
                 HStack(spacing: 16) {
@@ -449,6 +523,739 @@ struct DashboardView: View {
             }
         }
         .padding(20)
+    }
+
+    // MARK: - Life OS View (v2)
+
+    private var lifeOSView: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // v2 — daily K greeting (first open of day only)
+            if showDailyGreeting {
+                dailyGreetingCard
+            }
+
+            // v2 — active block context (from Lil Room Blocks/)
+            sectionHeader("ACTIVE BLOCK")
+            activeBlockCard
+
+            // v2 — in-progress kanban cards
+            sectionHeader("IN-PROGRESS CARDS")
+            kanbanCard
+
+            // Detox card
+            sectionHeader("DETOX PROTOCOL")
+            detoxCard
+
+            // v2 — leak log stats (only if detox ever used)
+            if LeakLog.countAll() > 0 {
+                sectionHeader("LEAK LOG")
+                leakLogCard
+            }
+
+            // K rates (last 7 days)
+            sectionHeader("K — IDENTITY RATES (7 DAYS)")
+            kRatesCard
+
+            // Venture distribution this week
+            sectionHeader("VENTURE DISTRIBUTION (7 DAYS)")
+            ventureCard
+
+            // Trails walked this week
+            sectionHeader("TRAILS WALKED (7 DAYS)")
+            trailsCard
+
+            // v2 — custom user protocols (CRUD)
+            sectionHeader("PROTOCOLS")
+            userProtocolsCard
+
+            // v2 — thinking-tax metric (7-day avg)
+            sectionHeader("THINKING-TAX (7 DAYS)")
+            thinkingTaxCard
+
+            // Weekly report generator
+            sectionHeader("WEEKLY REPORT")
+            reportCard
+        }
+        .padding(20)
+    }
+
+    // MARK: - v2 Daily greeting
+
+    private var dailyGreetingCard: some View {
+        let yesterdayK = computeYesterdayKRates()
+        let dormantIdentities = Identity.allCases.filter { (yesterdayK[$0] ?? 0) == 0 }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("☀️ good morning")
+                    .font(.custom(pixelFont, size: 18))
+                    .foregroundColor(primaryText)
+                    .tracking(0.5)
+                Spacer()
+                Button {
+                    DailyGreeting.markShown()
+                    withAnimation(.easeInOut(duration: 0.25)) { showDailyGreeting = false }
+                } label: {
+                    Text("DISMISS")
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(tertiaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text("yesterday's K check")
+                .font(.custom(pixelFont, size: 12))
+                .foregroundColor(tertiaryText)
+                .tracking(0.5)
+
+            HStack(spacing: 16) {
+                ForEach(Identity.allCases, id: \.self) { id in
+                    let n = yesterdayK[id] ?? 0
+                    VStack(spacing: 2) {
+                        Text("\(id.emoji) \(n)")
+                            .font(.custom(pixelFont, size: 16))
+                            .foregroundColor(n > 0 ? primaryText : tertiaryText)
+                        Text(id.displayName.uppercased())
+                            .font(.custom(pixelFont, size: 10))
+                            .foregroundColor(tertiaryText)
+                            .tracking(0.5)
+                    }
+                }
+            }
+
+            Divider().padding(.vertical, 4)
+
+            if dormantIdentities.isEmpty {
+                Text("all 3 identities walked yesterday. keep the rhythm.")
+                    .font(.custom(pixelFont, size: 13))
+                    .foregroundColor(secondaryText)
+                    .italic()
+            } else {
+                let names = dormantIdentities.map { "\($0.emoji) \($0.displayName.lowercased())" }.joined(separator: ", ")
+                Text("dormant yesterday: \(names). which trail do you walk today?")
+                    .font(.custom(pixelFont, size: 13))
+                    .foregroundColor(secondaryText)
+                    .italic()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .glassCard()
+    }
+
+    private func computeYesterdayKRates() -> [Identity: Int] {
+        let calendar = Calendar.current
+        guard let yesterdayStart = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())) else {
+            return [:]
+        }
+        let todayStart = calendar.startOfDay(for: Date())
+        let yesterday = store.sessions.filter {
+            $0.completed && $0.countsTowardK && $0.kIdentity != nil &&
+            $0.startTime >= yesterdayStart && $0.startTime < todayStart
+        }
+        var counts: [Identity: Int] = [:]
+        for s in yesterday {
+            guard let id = Identity(rawValue: s.kIdentity!) else { continue }
+            counts[id, default: 0] += 1
+        }
+        return counts
+    }
+
+    // MARK: - v2 User protocols CRUD
+
+    private var userProtocolsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Active protocols list
+            if userProtocolStore.activeProtocols.isEmpty {
+                Text("No custom protocols yet. Add one below — HYROX block, no-phone window, weekly fast, anything time-bound.")
+                    .font(.custom(pixelFont, size: 13))
+                    .foregroundColor(tertiaryText)
+                    .italic()
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(userProtocolStore.activeProtocols) { p in
+                    HStack(spacing: 8) {
+                        Text(p.emoji ?? "·")
+                            .font(.system(size: 14))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name)
+                                .font(.custom(pixelFont, size: 15))
+                                .foregroundColor(primaryText)
+                            if let days = p.daysRemaining {
+                                Text("\(days) day\(days == 1 ? "" : "s") remaining")
+                                    .font(.custom(pixelFont, size: 11))
+                                    .foregroundColor(tertiaryText)
+                            } else {
+                                Text("ongoing")
+                                    .font(.custom(pixelFont, size: 11))
+                                    .foregroundColor(tertiaryText)
+                            }
+                        }
+                        Spacer()
+                        if let prog = p.progress {
+                            Text("\(Int(prog * 100))%")
+                                .font(.custom(pixelFont, size: 13))
+                                .foregroundColor(secondaryText)
+                        }
+                        Button {
+                            userProtocolStore.remove(id: p.id)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(tertiaryText)
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.05), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+
+            Divider()
+
+            // Add new protocol form
+            if showAddProtocol {
+                addProtocolForm
+            } else {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { showAddProtocol = true }
+                } label: {
+                    Text("+ NEW PROTOCOL")
+                        .font(.custom(pixelFont, size: 13))
+                        .foregroundColor(primaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color.white.opacity(0.4))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .glassCard()
+    }
+
+    private var addProtocolForm: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                TextField("🛡️", text: $newProtocolEmoji)
+                    .font(.system(size: 14))
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(width: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.white.opacity(0.5))
+                    )
+                TextField("protocol name (e.g. HYROX block)", text: $newProtocolName)
+                    .font(.custom(pixelFont, size: 13))
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.white.opacity(0.5))
+                    )
+            }
+
+            HStack(spacing: 6) {
+                ForEach([7, 14, 21, 30, 60, 90], id: \.self) { d in
+                    Button {
+                        newProtocolDays = d
+                    } label: {
+                        Text("\(d)d")
+                            .font(.custom(pixelFont, size: 12))
+                            .foregroundColor(newProtocolDays == d ? primaryText : tertiaryText)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(newProtocolDays == d ? Color.white.opacity(0.6) : Color.white.opacity(0.2))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button {
+                    newProtocolDays = 0
+                } label: {
+                    Text("∞")
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(newProtocolDays == 0 ? primaryText : tertiaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(newProtocolDays == 0 ? Color.white.opacity(0.6) : Color.white.opacity(0.2))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        newProtocolName = ""
+                        showAddProtocol = false
+                    }
+                } label: {
+                    Text("CANCEL")
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(tertiaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(Color.white.opacity(0.2))
+                        )
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    let name = newProtocolName.trimmingCharacters(in: .whitespaces)
+                    guard !name.isEmpty else { return }
+                    let start = Date()
+                    let end: Date? = newProtocolDays > 0
+                        ? Calendar.current.date(byAdding: .day, value: newProtocolDays, to: start)
+                        : nil
+                    userProtocolStore.add(UserProtocol(
+                        name: name,
+                        startDate: start,
+                        endDate: end,
+                        note: nil,
+                        emoji: newProtocolEmoji
+                    ))
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        newProtocolName = ""
+                        newProtocolEmoji = "🛡️"
+                        newProtocolDays = 21
+                        showAddProtocol = false
+                    }
+                } label: {
+                    Text("ADD")
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(primaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(Color.white.opacity(0.6))
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(newProtocolName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    // MARK: - v2 Active Block card
+
+    private var activeBlockCard: some View {
+        Group {
+            if let block = BlockReader.loadActiveBlock() {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("📦 \(block.name)")
+                            .font(.custom(pixelFont, size: 18))
+                            .foregroundColor(primaryText)
+                        Spacer()
+                        if !block.dates.isEmpty {
+                            Text(block.dates)
+                                .font(.custom(pixelFont, size: 13))
+                                .foregroundColor(tertiaryText)
+                        }
+                    }
+                    if !block.outcome.isEmpty {
+                        Text(block.outcome)
+                            .font(.custom(pixelFont, size: 14))
+                            .foregroundColor(secondaryText)
+                            .italic()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !block.kpis.isEmpty {
+                        Divider().padding(.vertical, 4)
+                        ForEach(block.kpis) { kpi in
+                            HStack(alignment: .top, spacing: 6) {
+                                Text("#\(kpi.number)")
+                                    .font(.custom(pixelFont, size: 12))
+                                    .foregroundColor(tertiaryText)
+                                    .frame(width: 28, alignment: .leading)
+                                Text(kpi.name)
+                                    .font(.custom(pixelFont, size: 13))
+                                    .foregroundColor(primaryText)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(kpi.current)
+                                    .font(.custom(pixelFont, size: 12))
+                                    .foregroundColor(kpiStateColor(kpi.current))
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                .glassCard()
+            } else {
+                Text("No active block found in Lil Room Blocks folder.")
+                    .font(.custom(pixelFont, size: 14))
+                    .foregroundColor(tertiaryText)
+                    .italic()
+                    .padding(.vertical, 8)
+                    .glassCard()
+            }
+        }
+    }
+
+    private func kpiStateColor(_ current: String) -> Color {
+        let lower = current.lowercased()
+        if lower.contains("done") || lower.contains("✅") { return Color(red: 0.15, green: 0.7, blue: 0.3) }
+        if lower == "0" { return Color(red: 0.85, green: 0.2, blue: 0.2) }
+        return secondaryText
+    }
+
+    // MARK: - v2 Kanban cards
+
+    private var kanbanCard: some View {
+        let cards = KanbanReader.loadActiveCards()
+        return Group {
+            if cards.isEmpty {
+                Text("No in-progress cards found in Backlog Kanban.md")
+                    .font(.custom(pixelFont, size: 14))
+                    .foregroundColor(tertiaryText)
+                    .italic()
+                    .padding(.vertical, 8)
+                    .glassCard()
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(cards.prefix(15)) { card in
+                        HStack(spacing: 8) {
+                            Text(columnDot(card.column))
+                                .font(.system(size: 10))
+                            Text(card.title)
+                                .font(.custom(pixelFont, size: 14))
+                                .foregroundColor(primaryText)
+                            Spacer()
+                            Text(card.column.uppercased())
+                                .font(.custom(pixelFont, size: 10))
+                                .foregroundColor(tertiaryText)
+                                .tracking(0.5)
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    if cards.count > 15 {
+                        Text("+ \(cards.count - 15) more")
+                            .font(.custom(pixelFont, size: 12))
+                            .foregroundColor(tertiaryText)
+                    }
+                }
+                .glassCard()
+            }
+        }
+    }
+
+    private func columnDot(_ column: String) -> String {
+        let c = column.lowercased()
+        if c.contains("in progress") { return "🔵" }
+        if c.contains("block") { return "🟡" }
+        if c.contains("backlog") { return "⚪️" }
+        return "·"
+    }
+
+    // MARK: - v2 Leak log card
+
+    private var leakLogCard: some View {
+        let total = LeakLog.countAll()
+        let week = LeakLog.countRecent(days: 7)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("🩸 \(week) this week · \(total) all time")
+                    .font(.custom(pixelFont, size: 15))
+                    .foregroundColor(primaryText)
+                Spacer()
+                Button {
+                    if let url = URL(string: "file://" + NSHomeDirectory() + "/Documents/LifeOS/02_Logs/Loli%20Sessions/detox-leaks.md") {
+                        NSWorkspace.shared.open(url)
+                    }
+                } label: {
+                    Text("OPEN LOG")
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(secondaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(Color.white.opacity(0.4))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            Text("Counter never resets — data, not punishment (rule 4).")
+                .font(.custom(pixelFont, size: 12))
+                .foregroundColor(tertiaryText)
+                .italic()
+        }
+        .glassCard()
+    }
+
+    // MARK: - v2 Thinking-tax card
+
+    private var thinkingTaxCard: some View {
+        let recent = store.weekSessions().filter { $0.completed }
+        let totalTax = recent.map(\.thinkingTaxSeconds).reduce(0, +)
+        let taxMinutes = totalTax / 60
+        let avg = recent.isEmpty ? 0 : totalTax / recent.count
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("⏳ \(taxMinutes)m total · \(avg)s avg per session")
+                    .font(.custom(pixelFont, size: 15))
+                    .foregroundColor(primaryText)
+                Spacer()
+            }
+            Text("Time spent choosing what to do. Character rule 2: thinking ≠ execution.")
+                .font(.custom(pixelFont, size: 12))
+                .foregroundColor(tertiaryText)
+                .italic()
+        }
+        .glassCard()
+    }
+
+    private var detoxCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(detoxTracker.isActive ? "🛡️ DETOX ACTIVE" : "🛡️ DETOX")
+                    .font(.custom(pixelFont, size: 16))
+                    .foregroundColor(secondaryText)
+                    .tracking(1)
+                Spacer()
+                if detoxTracker.isActive {
+                    Button("RESET") { detoxTracker.reset() }
+                        .font(.custom(pixelFont, size: 13))
+                        .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2))
+                        .buttonStyle(.plain)
+                } else {
+                    Button("START 21-DAY") { detoxTracker.start() }
+                        .font(.custom(pixelFont, size: 13))
+                        .foregroundColor(primaryText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color.white.opacity(0.4))
+                        )
+                        .buttonStyle(.plain)
+                }
+            }
+            if let day = detoxTracker.currentDay {
+                if detoxTracker.isInSustained, let susDay = detoxTracker.sustainedDay {
+                    Text("Sustained · day \(susDay)")
+                        .font(.custom(pixelFont, size: 24))
+                        .foregroundColor(primaryText)
+                } else {
+                    Text("Day \(day) of 21")
+                        .font(.custom(pixelFont, size: 24))
+                        .foregroundColor(primaryText)
+                    detoxDotStrip(day: day)
+                }
+                if let phase = detoxTracker.phase {
+                    Text(phase.rawValue.uppercased())
+                        .font(.custom(pixelFont, size: 13))
+                        .foregroundColor(tertiaryText)
+                        .tracking(1)
+                }
+                if let msg = detoxTracker.phaseMessage {
+                    Text(msg)
+                        .font(.custom(pixelFont, size: 14))
+                        .foregroundColor(secondaryText)
+                        .italic()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Not started. 21 days. No resets on leaks — counter keeps climbing. You log, you learn, you don't restart.")
+                    .font(.custom(pixelFont, size: 14))
+                    .foregroundColor(secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .glassCard()
+    }
+
+    private func detoxDotStrip(day: Int) -> some View {
+        HStack(spacing: 3) {
+            ForEach(1...21, id: \.self) { i in
+                Circle()
+                    .fill(i <= day ? Color.green.opacity(0.65) : Color.black.opacity(0.15))
+                    .frame(width: 8, height: 8)
+            }
+        }
+    }
+
+    private var kRatesCard: some View {
+        let weekKQualifying = store.weekSessions()
+            .filter { $0.completed && $0.countsTowardK && $0.kIdentity != nil }
+        let counts: [Identity: Int] = Dictionary(
+            grouping: weekKQualifying,
+            by: { Identity(rawValue: $0.kIdentity!) ?? .builder }
+        ).mapValues { $0.count }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(Identity.allCases, id: \.self) { identity in
+                let count = counts[identity] ?? 0
+                HStack {
+                    Text("\(identity.emoji) \(identity.displayName.uppercased())")
+                        .font(.custom(pixelFont, size: 16))
+                        .foregroundColor(primaryText)
+                        .frame(width: 140, alignment: .leading)
+                    GeometryReader { geo in
+                        let pct = min(1.0, Double(count) / 7.0)
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.black.opacity(0.08))
+                                .frame(height: 8)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(kBarColor(count: count))
+                                .frame(width: geo.size.width * pct, height: 8)
+                        }
+                    }
+                    .frame(height: 10)
+                    Text("\(count) / 7")
+                        .font(.custom(pixelFont, size: 14))
+                        .foregroundColor(secondaryText)
+                        .frame(width: 56, alignment: .trailing)
+                    Text(kStatusLabel(count: count))
+                        .font(.custom(pixelFont, size: 12))
+                        .foregroundColor(kBarColor(count: count))
+                        .frame(width: 90, alignment: .trailing)
+                }
+            }
+        }
+        .glassCard()
+    }
+
+    private func kBarColor(count: Int) -> Color {
+        if count == 0 { return Color(red: 0.85, green: 0.2, blue: 0.2) }
+        if count <= 2 { return Color(red: 0.85, green: 0.5, blue: 0.0) }
+        return Color(red: 0.15, green: 0.7, blue: 0.3)
+    }
+
+    private func kStatusLabel(count: Int) -> String {
+        if count == 0 { return "⚠️ DORMANT" }
+        if count <= 2 { return "SLIPPING" }
+        return "✅ HOLDING"
+    }
+
+    private var ventureCard: some View {
+        let weekSessions = store.weekSessions().filter { $0.completed && $0.venture != nil }
+        let byVenture = Dictionary(grouping: weekSessions, by: { $0.venture! })
+            .mapValues { $0.map(\.totalDurationSeconds).reduce(0, +) / 60 }
+        let totalMin = byVenture.values.reduce(0, +)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            if byVenture.isEmpty {
+                Text("No tagged sessions this week. Pick a venture at session start to see distribution.")
+                    .font(.custom(pixelFont, size: 14))
+                    .foregroundColor(tertiaryText)
+                    .italic()
+            } else {
+                ForEach(byVenture.sorted { $0.value > $1.value }, id: \.key) { (key, min) in
+                    let pct = totalMin > 0 ? Int(Double(min) / Double(totalMin) * 100) : 0
+                    let v = Venture(rawValue: key)
+                    HStack {
+                        Text("\(v?.emoji ?? "·") \(v?.displayName ?? key)")
+                            .font(.custom(pixelFont, size: 15))
+                            .foregroundColor(primaryText)
+                            .frame(width: 160, alignment: .leading)
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Color.black.opacity(0.08))
+                                    .frame(height: 6)
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Color.cyan.opacity(0.6))
+                                    .frame(width: geo.size.width * (Double(min) / Double(max(1, totalMin))), height: 6)
+                            }
+                        }
+                        .frame(height: 8)
+                        Text("\(min)m")
+                            .font(.custom(pixelFont, size: 14))
+                            .foregroundColor(secondaryText)
+                            .frame(width: 50, alignment: .trailing)
+                        Text("\(pct)%")
+                            .font(.custom(pixelFont, size: 14))
+                            .foregroundColor(tertiaryText)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            }
+        }
+        .glassCard()
+    }
+
+    private var trailsCard: some View {
+        let weekKQ = store.weekSessions().filter { $0.completed && $0.countsTowardK && $0.trail != nil }
+        let trailCount = Dictionary(grouping: weekKQ, by: { $0.trail! }).mapValues { $0.count }
+
+        return VStack(alignment: .leading, spacing: 8) {
+            if trailCount.isEmpty {
+                Text("No trails walked this week. Pick a trail at session start (K-qualifying ≥ 25 min).")
+                    .font(.custom(pixelFont, size: 14))
+                    .foregroundColor(tertiaryText)
+                    .italic()
+            } else {
+                ForEach(trailCount.sorted { $0.value > $1.value }, id: \.key) { (key, count) in
+                    let t = Trail(rawValue: key)
+                    HStack {
+                        Text("\(t?.identity.emoji ?? "·") \(t?.displayName ?? key)")
+                            .font(.custom(pixelFont, size: 15))
+                            .foregroundColor(primaryText)
+                        Spacer()
+                        Text("\(count) step\(count == 1 ? "" : "s")")
+                            .font(.custom(pixelFont, size: 14))
+                            .foregroundColor(secondaryText)
+                    }
+                }
+            }
+        }
+        .glassCard()
+    }
+
+    private var reportCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Generates a markdown report at ~/Documents/LifeOS/02_Logs/Loli Sessions/Weekly/YYYY-Www.md with summary, K rates, venture split, and trails walked.")
+                .font(.custom(pixelFont, size: 13))
+                .foregroundColor(secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button {
+                    if let url = WeeklyReportGenerator.generate(from: store) {
+                        lastReportPath = url.path
+                    } else {
+                        lastReportPath = "— no completed sessions this week —"
+                    }
+                } label: {
+                    Text("GENERATE WEEKLY REPORT")
+                        .font(.custom(pixelFont, size: 14))
+                        .foregroundColor(primaryText)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7)
+                                .fill(Color.white.opacity(0.5))
+                        )
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+            if let path = lastReportPath {
+                Text(path)
+                    .font(.custom(pixelFont, size: 12))
+                    .foregroundColor(tertiaryText)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .glassCard()
     }
 
     // MARK: - Glass Components

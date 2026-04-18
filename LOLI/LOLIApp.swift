@@ -16,10 +16,23 @@ struct LOLIApp: App {
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var notchController: NotchController?
-    private let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    // v2 — startingUpdater: false so init won't fatal on missing/invalid EdDSA key in dev builds.
+    // Call updaterController.startUpdater() manually when the app is signed for release.
+    private let updaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
     private var dashboardWindow: DashboardWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // v2 — single-instance guard: terminate any older LOLI processes.
+        // Xcode ⌘R doesn't always kill LSUIElement apps — previous runs linger
+        // as background processes with their own menu-bar icons + pill windows.
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.suraj.LOLI"
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != currentPID }
+        for app in others {
+            app.terminate()
+        }
+
         // Register bundled fonts (ATSApplicationFontsPath is iOS-only)
         if let fontsURL = Bundle.main.url(forResource: "Fonts", withExtension: nil) {
             if let fontURLs = try? FileManager.default.contentsOfDirectory(
@@ -33,6 +46,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Analytics.setup()
         Analytics.track("appLaunched")
+
+        // Force light appearance so the frosted glass UI looks consistent
+        NSApp.appearance = NSAppearance(named: .aqua)
 
         NSApp.setActivationPolicy(.accessory)
 
@@ -61,7 +77,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if dashboardWindow == nil {
             dashboardWindow = DashboardWindowController()
         }
-        dashboardWindow?.show(sessionStore: controller.sessionStore)
+        dashboardWindow?.show(
+            sessionStore: controller.sessionStore,
+            detoxTracker: controller.detoxTracker,
+            userProtocolStore: controller.userProtocolStore
+        )
     }
 
     func applicationWillTerminate(_ notification: Notification) {

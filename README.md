@@ -36,6 +36,28 @@ Download the latest `.dmg` from [Releases](https://github.com/suraj-xd/loli-mac-
 
 Requires **macOS 14.0+** and a MacBook with a notch.
 
+### First launch — "Apple could not verify" warning
+
+macOS may block the app on first open because it's not yet notarized. To fix this:
+
+**Option 1 — Right-click to open (easiest)**
+1. Open Finder and go to **Applications**
+2. **Right-click** (or Control-click) on **LOLI**
+3. Click **Open** from the context menu
+4. In the dialog that appears, click **Open** again
+5. You only need to do this once — after that it opens normally
+
+**Option 2 — Terminal command**
+```bash
+xattr -cr /Applications/LOLI.app
+```
+Then double-click to open as usual.
+
+**Option 3 — System Settings**
+1. Go to **System Settings → Privacy & Security**
+2. Scroll down — you'll see a message about LOLI being blocked
+3. Click **Open Anyway**
+
 ## Build from source
 
 ```bash

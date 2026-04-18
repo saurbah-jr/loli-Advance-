@@ -25,6 +25,14 @@ class TimerState: ObservableObject {
     // Session naming
     @Published var sessionName: String = ""
 
+    // v2 — Life OS tags selected at session start (optional)
+    @Published var selectedVenture: String? = nil   // Venture.rawValue
+    @Published var selectedTrail: String? = nil     // Trail.rawValue
+    @Published var whyZ: String = ""                // explicit "why does this matter" (Z field)
+
+    // v2 — thinking-tax tracking: set when popover opens, read when session starts
+    var popoverOpenedAt: Date? = nil
+
     private var timer: Timer?
     private var elapsedWhileFocused: Int = 0
     private var totalElapsed: Int = 0
@@ -107,6 +115,10 @@ class TimerState: ObservableObject {
         distractionPhase = .none
         showPopover = true
         sessionName = ""
+        selectedVenture = nil
+        selectedTrail = nil
+        whyZ = ""
+        popoverOpenedAt = nil
     }
 
     func resetTimer() {
@@ -136,6 +148,10 @@ class TimerState: ObservableObject {
             self?.mode = .idle
             self?.showPopover = true
             self?.sessionName = ""
+            self?.selectedVenture = nil
+            self?.selectedTrail = nil
+            self?.whyZ = ""
+            self?.popoverOpenedAt = nil
         }
     }
 

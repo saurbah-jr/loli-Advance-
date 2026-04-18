@@ -25,9 +25,9 @@ class FocusMoodController: ObservableObject {
     private var wasDistracted = false
 
     // Thresholds (seconds)
-    private let searchDuration: TimeInterval = 3
-    private let angryDuration: TimeInterval = 6
-    private let criticalDuration: TimeInterval = 9
+    private let searchDuration: TimeInterval = 1.5
+    private let angryDuration: TimeInterval = 4
+    private let criticalDuration: TimeInterval = 7
     private let tiredDuration: TimeInterval = 3
     private let refocusThreshold: TimeInterval = 2
 

@@ -22,10 +22,10 @@ struct OnboardingView: View {
         VStack(spacing: 16) {
             Text("WELCOME TO LOLI")
                 .font(.custom("VT323", size: 24))
-                .foregroundColor(.white)
+                .foregroundColor(Color.black.opacity(0.8))
 
             Text("LOLI watches if you're focused and reacts when you look away.")
-                .foregroundColor(.white.opacity(0.8))
+                .foregroundColor(Color.black.opacity(0.6))
                 .multilineTextAlignment(.center)
 
             Button {
@@ -41,7 +41,7 @@ struct OnboardingView: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.white.opacity(0.2))
+            .tint(Color.black.opacity(0.15))
         }
     }
 
@@ -49,10 +49,10 @@ struct OnboardingView: View {
         VStack(spacing: 16) {
             Text("YOU'RE READY!")
                 .font(.custom("VT323", size: 24))
-                .foregroundColor(.white)
+                .foregroundColor(Color.black.opacity(0.8))
 
             Text("Tap the notch to start a focus session.")
-                .foregroundColor(.white.opacity(0.8))
+                .foregroundColor(Color.black.opacity(0.6))
                 .multilineTextAlignment(.center)
 
             Button {
@@ -66,7 +66,7 @@ struct OnboardingView: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.white.opacity(0.2))
+            .tint(Color.black.opacity(0.15))
         }
     }
 }

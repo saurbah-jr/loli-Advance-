@@ -21,6 +21,10 @@ class SessionStore: ObservableObject {
             sessions.insert(session, at: 0)
         }
         persist()
+
+        // v2 — dual-write completed sessions as markdown in the Life OS vault.
+        // VaultWriter silent-fails so any I/O hiccup won't block app flow.
+        VaultWriter.append(session)
     }
 
     func todaySessions() -> [FocusSession] {
