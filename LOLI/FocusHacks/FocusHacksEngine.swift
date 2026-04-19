@@ -74,6 +74,94 @@ class FocusHacksEngine {
             ))
         }
 
+        // MARK: - v2 Life OS tips (venture / trail / K identity signals)
+
+        let todayAll = store.todaySessions().filter { $0.completed }
+
+        // Sessions under 25 min — don't count toward K
+        let subKSessions = todayAll.filter { !$0.countsTowardK }
+        if subKSessions.count >= 2 {
+            tips.append(FocusTip(
+                title: "Sessions Below 25-min K Threshold",
+                description: "\(subKSessions.count) sessions today ran under 25 min. Logged but don't count toward your K identity rate. Batch into longer blocks.",
+                category: .pattern
+            ))
+        }
+
+        // Untagged sessions — no venture set
+        let untagged = todayAll.filter { $0.venture == nil }
+        if !untagged.isEmpty {
+            let noun = untagged.count == 1 ? "session" : "sessions"
+            tips.append(FocusTip(
+                title: "Untagged Sessions Today",
+                description: "\(untagged.count) \(noun) without a venture tag. Set venture + trail at start so data feeds your ledger.",
+                category: .mindset
+            ))
+        }
+
+        // Single-venture day — >80% on one venture
+        let tagged = todayAll.filter { $0.venture != nil }
+        if tagged.count >= 3 {
+            let counts = Dictionary(grouping: tagged, by: { $0.venture! }).mapValues { $0.count }
+            if let top = counts.max(by: { $0.value < $1.value }),
+               Double(top.value) / Double(tagged.count) > 0.8 {
+                tips.append(FocusTip(
+                    title: "Single-Venture Day: \(top.key)",
+                    description: "\(Int(Double(top.value)/Double(tagged.count) * 100))% of today's tagged sessions were on \(top.key). Cross-venture ledger flags imbalance. Intentional or drift?",
+                    category: .pattern
+                ))
+            }
+        }
+
+        // v2 — high thinking-tax (time spent choosing what to do)
+        let recentCompleted = store.weekSessions().filter { $0.completed }
+        let highTaxSessions = recentCompleted.filter { $0.thinkingTaxSeconds > 90 }
+        if highTaxSessions.count >= 3 {
+            let avgTax = highTaxSessions.map(\.thinkingTaxSeconds).reduce(0, +) / max(1, highTaxSessions.count)
+            tips.append(FocusTip(
+                title: "High Thinking-Tax",
+                description: "\(highTaxSessions.count) sessions this week took >90s to start (avg \(avgTax)s choosing). Character rule 2: thinking ≠ execution. Set up Y faster or start ugly.",
+                category: .mindset
+            ))
+        }
+
+        // v2 — leak streak from LeakLog
+        let recentLeaks = LeakLog.countRecent(days: 3)
+        if recentLeaks >= 3 {
+            tips.append(FocusTip(
+                title: "Leak Pattern — 3-Day",
+                description: "\(recentLeaks) leaks logged in the last 3 days. Counter isn't resetting (good) — but frequency is rising. Check high-risk windows.",
+                category: .pattern
+            ))
+        }
+
+        // v2 — "you've done this before" (re-derivation check)
+        let sessionCounts = Dictionary(grouping: store.sessions.filter { $0.completed && !$0.name.isEmpty }, by: { $0.name.lowercased() })
+            .mapValues { $0.count }
+        if let repeated = sessionCounts.max(by: { $0.value < $1.value }), repeated.value >= 3 {
+            tips.append(FocusTip(
+                title: "Repeated Y: \(repeated.key.prefix(40))",
+                description: "This session name has appeared \(repeated.value) times in your history. Re-derivation check — is the past work retrievable or are you starting over?",
+                category: .pattern
+            ))
+        }
+
+        // K identity distribution (last 7 days)
+        let weekTagged = store.weekSessions().filter { $0.completed && $0.kIdentity != nil && $0.countsTowardK }
+        if weekTagged.count >= 5 {
+            let identityCounts = Dictionary(grouping: weekTagged, by: { $0.kIdentity! }).mapValues { $0.count }
+            let dormantIdentities = Identity.allCases
+                .filter { identityCounts[$0.rawValue] ?? 0 == 0 }
+            if !dormantIdentities.isEmpty {
+                let names = dormantIdentities.map { "\($0.emoji) \($0.displayName.lowercased())" }.joined(separator: ", ")
+                tips.append(FocusTip(
+                    title: "Dormant Identity This Week",
+                    description: "Zero K-qualifying sessions for \(names) in the last 7 days. Identity lag signal — re-budget or drop the claim.",
+                    category: .pattern
+                ))
+            }
+        }
+
         // General tips (always include a few)
         tips.append(contentsOf: generalTips())
 

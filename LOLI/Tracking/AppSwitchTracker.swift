@@ -25,18 +25,16 @@ class AppSwitchTracker: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            Task { @MainActor in
-                guard let self, self.isTracking else { return }
-                guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                      let appName = app.localizedName else { return }
+            guard let self, self.isTracking else { return }
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let appName = app.localizedName else { return }
 
-                let previousApp = self.currentApp
-                self.currentApp = appName
+            let previousApp = self.currentApp
+            self.currentApp = appName
 
-                // Only trigger if switching away from the focus app
-                if previousApp == self.focusApp && appName != self.focusApp {
-                    self.onAppSwitch?(previousApp, appName)
-                }
+            // Only trigger if switching away from the focus app
+            if previousApp == self.focusApp && appName != self.focusApp {
+                self.onAppSwitch?(previousApp, appName)
             }
         }
     }

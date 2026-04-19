@@ -14,8 +14,14 @@ class NotchController: ObservableObject {
     let focusDetector = FocusDetector()
     let focusMoodController = FocusMoodController()
     let soundEngine = SoundEngine()
+    let lofiPlayer = LofiPlayer()
     let sessionStore = SessionStore()
     let appSwitchTracker = AppSwitchTracker()
+    let detoxTracker = DetoxTracker()   // v2 — 21-day protocol
+    let userProtocolStore = UserProtocolStore()   // v2 — custom user protocols
+
+    // v2 — always-on-top floating pill (small, draggable, non-blocking)
+    private var floatingPill: FloatingPillWindowController?
 
     private var currentSession: FocusSession?
     private var focusUpdateTimer: Timer?
@@ -31,7 +37,7 @@ class NotchController: ObservableObject {
             hoverBehavior: [.keepVisible],
             style: .auto
         ) {
-            LOLIExpandedView(timerState: self.timerState, soundEngine: self.soundEngine, notchController: self, onToggle: { self.toggleMode() })
+            LOLIExpandedView(timerState: self.timerState, soundEngine: self.soundEngine, notchController: self, lofiPlayer: self.lofiPlayer, onToggle: { self.toggleMode() })
         } compactLeading: {
             LOLICompactLeadingView(timerState: self.timerState, onToggle: { self.toggleMode() })
         } compactTrailing: {
@@ -41,6 +47,25 @@ class NotchController: ObservableObject {
         Task {
             await notch?.expand()
         }
+
+        // v2 — launch the always-on-top floating pill.
+        // Double-click pill = expand notch for setup.
+        // Right-click = quick actions (stop session, open setup).
+        floatingPill = FloatingPillWindowController(timerState: timerState, detoxTracker: detoxTracker)
+        floatingPill?.show(
+            onExpand: { [weak self] in
+                guard let self else { return }
+                Task { @MainActor in
+                    if !self.isExpanded {
+                        await self.notch?.expand()
+                        self.isExpanded = true
+                    }
+                }
+            },
+            onStop: { [weak self] in
+                self?.timerState.stop()
+            }
+        )
 
         setupCamera()
         setupFocusLoop()
@@ -100,8 +125,68 @@ class NotchController: ObservableObject {
     private func setupSessionTracking() {
         timerState.onSessionStart = { [weak self] name in
             guard let self else { return }
-            self.currentSession = FocusSession(name: name)
+
+            // Kick off the heavy stuff immediately — camera is async, trackers are light.
+            self.cameraManager.start()
             self.appSwitchTracker.startTracking()
+
+            // Snapshot the main-actor values we need before jumping off.
+            let venture = self.timerState.selectedVenture
+            let trailKey = self.timerState.selectedTrail
+            let whyZ = self.timerState.whyZ
+            let popoverOpenedAt = self.timerState.popoverOpenedAt
+            let detoxActive = self.detoxTracker.isActive
+            let userSlugs = self.userProtocolStore.activeSlugs
+
+            // Defer the disk read (BlockReader reads Obsidian vault files — can be slow
+            // if iCloud is evicting) + session record build onto a background queue so
+            // the START click returns instantly and the UI doesn't beachball.
+            Task.detached(priority: .userInitiated) { [weak self] in
+                var xCapability: String? = nil
+                var kIdentity: String? = nil
+                if let key = trailKey, let trail = Trail(rawValue: key) {
+                    xCapability = trail.capability
+                    kIdentity = trail.identity.rawValue
+                }
+
+                var thinkingTax = 0
+                if let opened = popoverOpenedAt {
+                    thinkingTax = Int(Date().timeIntervalSince(opened))
+                }
+
+                var activeProtocols: [String] = []
+                if detoxActive {
+                    activeProtocols.append("dopamine-detox")
+                }
+                if let block = BlockReader.loadActiveBlock() {
+                    activeProtocols.append(block.name.lowercased().replacingOccurrences(of: " ", with: "-"))
+                }
+                activeProtocols.append("q2-85-day")
+                activeProtocols.append(contentsOf: userSlugs)
+
+                let session = FocusSession(
+                    name: name,
+                    venture: venture,
+                    trail: trailKey,
+                    xCapability: xCapability,
+                    kIdentity: kIdentity,
+                    protocols: activeProtocols,
+                    whyZ: whyZ.isEmpty ? nil : whyZ,
+                    thinkingTaxSeconds: thinkingTax
+                )
+
+                await MainActor.run {
+                    self?.currentSession = session
+                }
+            }
+
+            // v2 — on session start, collapse the notch. Pill stays visible with the timer ticking.
+            Task { @MainActor in
+                if self.isExpanded {
+                    await self.notch?.compact()
+                    self.isExpanded = false
+                }
+            }
         }
 
         timerState.onSessionEnd = { [weak self] completed, focusedSecs, totalSecs in
@@ -113,6 +198,15 @@ class NotchController: ObservableObject {
             self.sessionStore.save(session)
             self.currentSession = nil
             self.appSwitchTracker.stopTracking()
+            self.cameraManager.stop()
+
+            // v2 — re-expand notch after session ends so user can set up the next one.
+            Task { @MainActor in
+                if !self.isExpanded {
+                    await self.notch?.expand()
+                    self.isExpanded = true
+                }
+            }
         }
     }
 
@@ -133,17 +227,21 @@ class NotchController: ObservableObject {
     }
 
     private func sendDistractionAlert(toApp: String) {
-        // Play a warning sound
-        soundEngine.playTimerReset()
+        // Play a warning sound immediately
+        soundEngine.playDistracted()
 
-        // Send a system notification
+        // Send a system notification with high priority
         let content = UNMutableNotificationContent()
-        content.title = "LOLI: Stay Focused!"
+        content.title = "ISHU: Stay Focused!"
         content.body = "You switched to \(toApp). Get back to \"\(currentSession?.name ?? "your task")\"!"
         content.sound = .default
+        content.interruptionLevel = .timeSensitive
+
+        // Remove any pending distraction notifications first to avoid queuing
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["distraction-alert"])
 
         let request = UNNotificationRequest(
-            identifier: "distraction-\(UUID().uuidString)",
+            identifier: "distraction-alert",
             content: content,
             trigger: nil
         )
@@ -156,6 +254,8 @@ class NotchController: ObservableObject {
         cameraManager.onFrame = { [weak self] buffer in
             self?.focusDetector.processFrame(buffer)
         }
+        // Request permission at launch but do NOT start capture.
+        // Camera starts only when a focus session begins (see setupSessionTracking).
         cameraManager.requestAccess()
     }
 
@@ -167,8 +267,13 @@ class NotchController: ObservableObject {
                 self.focusMoodController.isTimerActive = self.timerState.isRunning
                 self.focusMoodController.update(isFocused: self.focusDetector.isFocused)
 
-                // Update mood for pet preview even when idle
-                self.timerState.mood = self.focusMoodController.mood
+                // v2 — if detox active AND not in a session, eyes show the detox phase mood.
+                // Camera-driven mood takes priority during active sessions.
+                if !self.timerState.isRunning, let detoxDay = self.detoxTracker.currentDay {
+                    self.timerState.mood = Mood.forDetoxDay(detoxDay)
+                } else {
+                    self.timerState.mood = self.focusMoodController.mood
+                }
                 self.timerState.isFocused = self.focusDetector.isFocused
 
                 guard self.timerState.isRunning else { return }
@@ -218,7 +323,11 @@ class NotchController: ObservableObject {
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.cameraManager.requestAccess()
+            guard let self else { return }
+            // Only resume camera if a session is active — no reason to burn CPU on wake otherwise.
+            if self.timerState.isRunning {
+                self.cameraManager.start()
+            }
         }
     }
 
@@ -230,6 +339,7 @@ class NotchController: ObservableObject {
         if let activateObserver { NotificationCenter.default.removeObserver(activateObserver) }
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        floatingPill?.hide()
         Task {
             await notch?.hide()
         }

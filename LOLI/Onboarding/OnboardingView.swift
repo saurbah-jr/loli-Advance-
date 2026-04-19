@@ -6,27 +6,45 @@ struct OnboardingView: View {
     var onComplete: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: Theme.s4) {
+            IshuMascot(eyeSize: 24, mood: .neutral, framed: false)
+                .padding(.top, Theme.s2)
+
             if step == 0 {
                 welcomeStep
             } else {
                 readyStep
             }
+
+            // Progress dots
+            HStack(spacing: Theme.s1) {
+                Rectangle()
+                    .fill(step == 0 ? Theme.ink : Theme.inkMuted)
+                    .frame(width: 18, height: 3)
+                Rectangle()
+                    .fill(step == 1 ? Theme.ink : Theme.inkMuted)
+                    .frame(width: 18, height: 3)
+            }
+            .padding(.top, Theme.s1)
         }
-        .padding(24)
-        .frame(width: 280)
-        .font(.custom("VT323", size: 18))
+        .padding(Theme.s5)
+        .frame(width: 300)
     }
 
-    private var welcomeStep: some View {
-        VStack(spacing: 16) {
-            Text("WELCOME TO LOLI")
-                .font(.custom("VT323", size: 24))
-                .foregroundColor(.white)
+    // MARK: - Step 1: Welcome
 
-            Text("LOLI watches if you're focused and reacts when you look away.")
-                .foregroundColor(.white.opacity(0.8))
+    private var welcomeStep: some View {
+        VStack(spacing: Theme.s3) {
+            Text("MEET ISHU")
+                .font(Theme.vt323(24))
+                .tracking(3)
+                .foregroundColor(Theme.ink)
+
+            Text("ISHU watches if you're focused and reacts when you look away.")
+                .font(Theme.vt323(14))
+                .foregroundColor(Theme.inkMuted)
                 .multilineTextAlignment(.center)
+                .lineSpacing(2)
 
             Button {
                 AVCaptureDevice.requestAccess(for: .video) { _ in
@@ -36,24 +54,32 @@ struct OnboardingView: View {
                 }
             } label: {
                 Text("ALLOW CAMERA")
-                    .font(.custom("VT323", size: 18))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .font(Theme.vt323(14))
+                    .tracking(2)
+                    .foregroundColor(Theme.ink)
+                    .padding(.horizontal, Theme.s4)
+                    .padding(.vertical, Theme.s2)
+                    .background(Theme.yellow)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.white.opacity(0.2))
+            .buttonStyle(.plain)
         }
     }
 
-    private var readyStep: some View {
-        VStack(spacing: 16) {
-            Text("YOU'RE READY!")
-                .font(.custom("VT323", size: 24))
-                .foregroundColor(.white)
+    // MARK: - Step 2: Ready
 
-            Text("Tap the notch to start a focus session.")
-                .foregroundColor(.white.opacity(0.8))
+    private var readyStep: some View {
+        VStack(spacing: Theme.s3) {
+            Text("YOU'RE READY")
+                .font(Theme.vt323(24))
+                .tracking(3)
+                .foregroundColor(Theme.ink)
+
+            Text("Double-click the pill to start a focus session.")
+                .font(Theme.vt323(14))
+                .foregroundColor(Theme.inkMuted)
                 .multilineTextAlignment(.center)
+                .lineSpacing(2)
 
             Button {
                 UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
@@ -61,12 +87,15 @@ struct OnboardingView: View {
                 onComplete()
             } label: {
                 Text("LET'S GO")
-                    .font(.custom("VT323", size: 18))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .font(Theme.vt323(14))
+                    .tracking(2)
+                    .foregroundColor(Theme.ink)
+                    .padding(.horizontal, Theme.s4)
+                    .padding(.vertical, Theme.s2)
+                    .background(Theme.mint)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.white.opacity(0.2))
+            .buttonStyle(.plain)
         }
     }
 }
