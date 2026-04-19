@@ -266,6 +266,132 @@ struct StatTile: View {
     }
 }
 
+// MARK: - Brutalist Dropdown
+
+/// A brutalist-styled dropdown replacing native Menu.
+/// Shows a button with selected label; on click, opens a list of items below.
+/// Click an item to select + close. Click button again to close without change.
+struct BrutalistDropdown: View {
+    struct Item: Identifiable {
+        let id: String
+        let emoji: String
+        let label: String
+    }
+
+    enum Alignment { case leading, trailing }
+
+    let placeholder: String              // "▾ VENTURE" when nothing selected
+    let items: [Item]
+    let includeNone: Bool                // true = add "— none —" at top
+    let selectedId: String?              // current selection
+    let onSelect: (String?) -> Void
+    var alignment: Alignment = .leading  // .trailing anchors list to right edge of button, grows leftward
+
+    @State private var isOpen: Bool = false
+
+    private var displayLabel: String {
+        if let id = selectedId, let item = items.first(where: { $0.id == id }) {
+            return "\(item.emoji) \(item.label)"
+        }
+        return placeholder
+    }
+
+    private var isSelected: Bool { selectedId != nil }
+
+    var body: some View {
+        VStack(
+            alignment: alignment == .leading ? .leading : .trailing,
+            spacing: 4
+        ) {
+            Button {
+                withAnimation(.easeOut(duration: 0.12)) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: Theme.s1) {
+                    Text(displayLabel)
+                        .font(Theme.vt323(14))
+                        .tracking(1)
+                        .foregroundColor(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(isOpen ? "▴" : "▾")
+                        .font(Theme.vt323(12))
+                        .foregroundColor(Theme.inkMuted)
+                }
+                .padding(.horizontal, Theme.s2)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity)
+                .background(
+                    Rectangle()
+                        .fill(isSelected ? Theme.mint : Theme.surfaceContainer)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                        .shadow(color: Theme.ink, radius: 0, x: -2, y: 2)
+                )
+            }
+            .buttonStyle(.plain)
+
+            // Dropdown list is INLINE — participates in layout when open, so the
+            // parent HStack/VStack grows to contain it. No whitespace when closed.
+            if isOpen {
+                dropdownList
+            }
+        }
+    }
+
+    private var dropdownList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if includeNone {
+                dropdownRow(id: nil, label: "— none —", emoji: "")
+                Rectangle()
+                    .fill(Theme.ink)
+                    .frame(height: 1)
+            }
+            ForEach(items) { item in
+                dropdownRow(id: item.id, label: item.label, emoji: item.emoji)
+            }
+        }
+        .frame(minWidth: 160)
+        // Shadow + border + fill all on the background layer only,
+        // so inner row text doesn't render ghost copies.
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                .shadow(color: Theme.ink, radius: 0, x: -3, y: 3)
+        )
+    }
+
+    @ViewBuilder
+    private func dropdownRow(id: String?, label: String, emoji: String) -> some View {
+        Button {
+            onSelect(id)
+            withAnimation(.easeOut(duration: 0.1)) { isOpen = false }
+        } label: {
+            HStack(spacing: Theme.s2) {
+                if !emoji.isEmpty {
+                    Text(emoji).font(.system(size: 13))
+                }
+                Text(label)
+                    .font(Theme.vt323(14))
+                    .foregroundColor(Theme.ink)
+                    .lineLimit(1)
+                Spacer()
+                if selectedId == id {
+                    Text("✓")
+                        .font(Theme.vt323(12))
+                        .foregroundColor(Theme.ink)
+                }
+            }
+            .padding(.horizontal, Theme.s2)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                selectedId == id ? Theme.mint.opacity(0.4) : Color.clear
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - Brutalist Section Header
 
 /// Mint-filled label with ink border + block shadow. Used for "SECTION N: ..." headers.

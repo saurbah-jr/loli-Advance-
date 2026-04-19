@@ -1,47 +1,33 @@
 import SwiftUI
 
 private let pixelFont = "VT323-Regular"
-private let darkText = Color.black.opacity(0.8)
-private let mutedText = Color.black.opacity(0.5)
-private let subtleText = Color.black.opacity(0.3)
+private let darkText = Theme.ink
+private let mutedText = Theme.inkMuted
+private let subtleText = Theme.ink.opacity(0.35)
 
-// Glass button style
+// Brutalist button style — zero-radius + ink border + block shadow.
+// Shadow lives inside the background layer so inner text doesn't render ghost copies.
 struct GlassButtonStyle: ButtonStyle {
     var isActive: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(.ultraThinMaterial)
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(
-                            LinearGradient(
-                                colors: isActive
-                                    ? [Color.white.opacity(0.6), Color.white.opacity(0.25)]
-                                    : [Color.white.opacity(0.45), Color.white.opacity(0.15)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                }
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(
-                        LinearGradient(
-                            colors: [.white.opacity(0.9), .white.opacity(0.2)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
+                Rectangle()
+                    .fill(isActive ? Theme.mint : Theme.surfaceContainer)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                    .shadow(
+                        color: Theme.ink,
+                        radius: 0,
+                        x: configuration.isPressed ? 0 : -2,
+                        y: configuration.isPressed ? 0 : 2
                     )
             )
-            .shadow(color: .black.opacity(0.06), radius: 4, x: 0, y: 2)
-            .shadow(color: .white.opacity(0.5), radius: 1, x: 0, y: -1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .offset(
+                x: configuration.isPressed ? -2 : 0,
+                y: configuration.isPressed ? 2 : 0
+            )
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
 
@@ -66,12 +52,12 @@ struct TimerPopoverView: View {
                 outputConfirmationBanner(for: unconfirmed)
             }
 
-            // LOLI pet preview
-            RobotEyesView(mood: timerState.mood, phase: .none)
-                .frame(width: 120, height: 50)
+            // Ishu mascot — pixel eyes
+            IshuMascot(eyeSize: 24, mood: .neutral, framed: false)
 
             // v2 — venture + trail pickers (Life OS tagging)
-            HStack(spacing: 6) {
+            // Top alignment so when one dropdown opens, the other stays anchored at top.
+            HStack(alignment: .top, spacing: 6) {
                 venturePicker
                 trailPicker
             }
@@ -88,32 +74,8 @@ struct TimerPopoverView: View {
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(.ultraThinMaterial)
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.5), Color.white.opacity(0.2)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(
-                            LinearGradient(
-                                colors: [.white.opacity(0.9), .white.opacity(0.2)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                )
-                .shadow(color: .black.opacity(0.04), radius: 3, y: 2)
+                .background(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
 
             // v2 — cognitive-time zone label (informational)
             cognitiveZoneLabel
@@ -216,6 +178,7 @@ struct TimerPopoverView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(minWidth: 320)
         .onAppear {
             if timerState.popoverOpenedAt == nil {
                 timerState.popoverOpenedAt = Date()
@@ -433,57 +396,31 @@ struct TimerPopoverView: View {
     // MARK: - v2 Life OS Pickers
 
     private var venturePicker: some View {
-        Menu {
-            Button("— none —") { timerState.selectedVenture = nil }
-            ForEach(Venture.allCases) { v in
-                Button {
-                    timerState.selectedVenture = v.rawValue
-                } label: {
-                    Text("\(v.emoji) \(v.displayName)")
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(ventureLabel)
-                    .font(.custom(pixelFont, size: 12))
-                    .foregroundColor(timerState.selectedVenture != nil ? darkText : mutedText)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8))
-                    .foregroundColor(subtleText)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity)
+        BrutalistDropdown(
+            placeholder: "▾ VENTURE",
+            items: Venture.allCases.map { v in
+                BrutalistDropdown.Item(id: v.rawValue, emoji: v.emoji, label: v.displayName)
+            },
+            includeNone: true,
+            selectedId: timerState.selectedVenture
+        ) { newId in
+            timerState.selectedVenture = newId
         }
-        .buttonStyle(GlassButtonStyle(isActive: timerState.selectedVenture != nil))
     }
 
     private var trailPicker: some View {
-        Menu {
-            Button("— none —") { timerState.selectedTrail = nil }
-            ForEach(Trail.allCases) { t in
-                Button {
-                    timerState.selectedTrail = t.rawValue
-                } label: {
-                    Text("\(t.identity.emoji) \(t.displayName)")
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(trailLabel)
-                    .font(.custom(pixelFont, size: 12))
-                    .foregroundColor(timerState.selectedTrail != nil ? darkText : mutedText)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8))
-                    .foregroundColor(subtleText)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(GlassButtonStyle(isActive: timerState.selectedTrail != nil))
+        BrutalistDropdown(
+            placeholder: "▾ TRAIL",
+            items: Trail.allCases.map { t in
+                BrutalistDropdown.Item(id: t.rawValue, emoji: t.identity.emoji, label: t.displayName)
+            },
+            includeNone: true,
+            selectedId: timerState.selectedTrail,
+            onSelect: { newId in
+                timerState.selectedTrail = newId
+            },
+            alignment: .trailing
+        )
     }
 
     private var ventureLabel: String {
