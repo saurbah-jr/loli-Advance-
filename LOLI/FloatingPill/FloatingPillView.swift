@@ -150,10 +150,10 @@ struct FloatingPillView: View {
     @ViewBuilder
     private var detoxBadge: some View {
         if let day = detoxTracker.currentDay {
-            VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .trailing, spacing: 5) {
                 LedStrip21(currentDay: day, dotSize: 4, gap: 1)
 
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     Text(dayLabel(day: day))
                         .font(Theme.vt323(10))
                         .tracking(0.6)

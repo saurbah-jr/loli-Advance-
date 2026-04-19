@@ -16,16 +16,10 @@ struct GlassButtonStyle: ButtonStyle {
                 Rectangle()
                     .fill(isActive ? Theme.mint : Theme.surfaceContainer)
                     .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
-                    .shadow(
-                        color: Theme.ink,
-                        radius: 0,
-                        x: configuration.isPressed ? 0 : -2,
-                        y: configuration.isPressed ? 0 : 2
-                    )
             )
             .offset(
-                x: configuration.isPressed ? -2 : 0,
-                y: configuration.isPressed ? 2 : 0
+                x: configuration.isPressed ? 1 : 0,
+                y: configuration.isPressed ? 1 : 0
             )
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }

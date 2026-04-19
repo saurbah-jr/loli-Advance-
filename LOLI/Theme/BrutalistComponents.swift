@@ -20,12 +20,6 @@ struct DurationChip: View {
                 .padding(.vertical, Theme.s2)
                 .background(isActive ? Theme.mint : Theme.surfaceVariant)
                 .brutalistBorder(width: isActive ? Theme.borderHeavy : Theme.borderStd)
-                .shadow(
-                    color: Theme.ink,
-                    radius: 0,
-                    x: isActive ? 2 : 0,
-                    y: isActive ? 2 : 0
-                )
         }
         .buttonStyle(.plain)
     }
@@ -197,35 +191,30 @@ struct BlockCountdownBanner: View {
     let blockName: String   // e.g. "BLOCK 1 · MAKE IT REAL"
     let daysLeft: Int
 
-    var bgColor: Color {
-        if daysLeft < 2 { return Theme.red }
-        if daysLeft <= 4 { return Theme.yellow }
-        return Theme.mint
-    }
-
-    var textColor: Color {
-        daysLeft < 2 ? Color.white : Theme.ink
-    }
-
     var body: some View {
         HStack {
             Text(blockName.uppercased())
-                .font(Theme.vt323(16))
-                .tracking(2)
-                .foregroundColor(textColor)
+                .font(Theme.vt323(14))
+                .tracking(1.5)
+                .foregroundColor(Theme.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
 
-            Spacer()
+            Spacer(minLength: Theme.s3)
 
             Text("\(daysLeft) \(daysLeft == 1 ? "DAY" : "DAYS") LEFT")
-                .font(Theme.vt323(22))
+                .font(Theme.vt323(18))
                 .tracking(1.5)
-                .foregroundColor(textColor)
+                .foregroundColor(Theme.ink)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, Theme.s4)
-        .padding(.vertical, Theme.s3)
-        .background(bgColor)
-        .brutalistBorder(width: Theme.borderHeavy)
-        .hardShadow()
+        .padding(.vertical, Theme.s2)
+        .background(
+            Rectangle()
+                .fill(Theme.yellow)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 }
 
@@ -324,7 +313,6 @@ struct BrutalistDropdown: View {
                     Rectangle()
                         .fill(isSelected ? Theme.mint : Theme.surfaceContainer)
                         .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
-                        .shadow(color: Theme.ink, radius: 0, x: -2, y: 2)
                 )
             }
             .buttonStyle(.plain)
@@ -356,7 +344,6 @@ struct BrutalistDropdown: View {
             Rectangle()
                 .fill(Theme.white)
                 .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
-                .shadow(color: Theme.ink, radius: 0, x: -3, y: 3)
         )
     }
 

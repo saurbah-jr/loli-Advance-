@@ -3,47 +3,36 @@ import Charts
 
 private let pixelFont = "VT323-Regular"
 
-// Dashboard color palette — light glass prism style
-private let cardFill = Color.white.opacity(0.55)
-private let cardBorder = Color.white.opacity(0.7)
-private let primaryText = Color.black.opacity(0.8)
-private let secondaryText = Color.black.opacity(0.55)
-private let tertiaryText = Color.black.opacity(0.35)
+// Dashboard palette — routed through Theme so the whole view inherits the
+// Analog Terminal system (cream bg, ink text, mint/yellow/red semantic).
+private let cardFill = Theme.surfaceContainer
+private let cardBorder = Theme.ink
+private let primaryText = Theme.ink
+private let secondaryText = Theme.ink.opacity(0.7)
+private let tertiaryText = Theme.ink.opacity(0.45)
 
-// MARK: - Glass Modifier
+// MARK: - Brutalist Card Modifier (was GlassCard)
 
+/// Replaces the old glass card with a brutalist one: cream surface, ink border,
+/// zero radius, 4px block shadow. The cornerRadius arg is accepted but ignored —
+/// everything in this world is sharp rectangles.
 struct GlassCard: ViewModifier {
-    var cornerRadius: CGFloat = 12
+    var cornerRadius: CGFloat = 0
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(.ultraThinMaterial)
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(Color.white.opacity(0.25))
-                }
+                Rectangle()
+                    .fill(Theme.surfaceContainer)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .stroke(
-                        LinearGradient(
-                            colors: [.white.opacity(0.8), .white.opacity(0.3)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
-            )
-            .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
     }
 }
 
 extension View {
-    func glassCard(cornerRadius: CGFloat = 12, padding: CGFloat = 16) -> some View {
+    func glassCard(cornerRadius: CGFloat = 0, padding: CGFloat = 16) -> some View {
         modifier(GlassCard(cornerRadius: cornerRadius, padding: padding))
     }
 }
@@ -64,101 +53,31 @@ struct DashboardView: View {
 
     var body: some View {
         ZStack {
-            // Light prism gradient background
-            LinearGradient(
-                colors: [
-                    Color(red: 0.90, green: 0.92, blue: 0.98),
-                    Color(red: 0.88, green: 0.90, blue: 0.96),
-                    Color(red: 0.92, green: 0.88, blue: 0.95),
-                    Color(red: 0.86, green: 0.92, blue: 0.96)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-
-            // Prism glow accents
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Color.purple.opacity(0.12), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 150
-                    )
-                )
-                .frame(width: 300, height: 300)
-                .blur(radius: 60)
-                .offset(x: -180, y: -80)
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Color.cyan.opacity(0.1), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 130
-                    )
-                )
-                .frame(width: 260, height: 260)
-                .blur(radius: 50)
-                .offset(x: 200, y: 150)
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Color.pink.opacity(0.08), Color.clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 120
-                    )
-                )
-                .frame(width: 220, height: 220)
-                .blur(radius: 50)
-                .offset(x: 50, y: 300)
+            // Cream base — Analog Terminal canvas
+            Theme.bg
+                .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Header
-                HStack {
-                    Text("FOCUS DASHBOARD")
-                        .font(.custom(pixelFont, size: 30))
-                        .foregroundColor(primaryText)
-                    Spacer()
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(scoreColor(store.averageFocusScore(days: 7)))
-                            .frame(width: 8, height: 8)
-                        Text("\(Int(store.averageFocusScore(days: 7)))%")
-                            .font(.custom(pixelFont, size: 24))
-                            .foregroundColor(scoreColor(store.averageFocusScore(days: 7)))
-                    }
-                    .glassCard(cornerRadius: 8, padding: 8)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 4)
+                // macOS terminal-style title bar
+                macOSTitleBar
 
-                // Credit
-                HStack {
-                    Spacer()
-                    Text("Made with \u{2764}\u{FE0F} Litt")
-                        .font(.custom(pixelFont, size: 12))
-                        .foregroundColor(tertiaryText)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
-
-                // Tab selector
-                HStack(spacing: 4) {
+                // Tab selector — brutalist switch rack
+                HStack(spacing: 3) {
                     tabButton("TODAY", index: 0)
                     tabButton("HISTORY", index: 1)
                     tabButton("DISTRACTIONS", index: 2)
                     tabButton("FOCUS HACKS", index: 3)
                     tabButton("LIFE OS", index: 4)
                 }
-                .glassCard(cornerRadius: 10, padding: 4)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
+                .padding(4)
+                .background(
+                    Rectangle()
+                        .fill(Theme.surfaceContainerHigh)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                )
+                .padding(.horizontal, Theme.s5)
+                .padding(.top, Theme.s3)
+                .padding(.bottom, Theme.s3)
 
                 // Content
                 ScrollView(showsIndicators: false) {
@@ -171,30 +90,99 @@ struct DashboardView: View {
                     default: todayView
                     }
                 }
+
+                // Credit strip bottom
+                HStack {
+                    Spacer()
+                    HStack(spacing: 3) {
+                        Text("made with")
+                            .font(Theme.vt323(11))
+                            .foregroundColor(tertiaryText)
+                        Text("♥")
+                            .font(.system(size: 9))
+                            .foregroundColor(Theme.red)
+                        Text("litt")
+                            .font(Theme.vt323(11))
+                            .foregroundColor(tertiaryText)
+                    }
+                }
+                .padding(.horizontal, Theme.s5)
+                .padding(.vertical, Theme.s2)
+                .background(Theme.surfaceContainerHigh)
+                .overlay(
+                    Rectangle()
+                        .frame(height: Theme.borderStd)
+                        .foregroundColor(Theme.ink),
+                    alignment: .top
+                )
             }
         }
-        .frame(minWidth: 620, minHeight: 520)
+        .frame(minWidth: 720, minHeight: 560)
+    }
+
+    // MARK: - macOS Title Bar (terminal chrome)
+
+    private var macOSTitleBar: some View {
+        // Leave ~80pt room on the left where the native traffic lights sit.
+        Text("ISHU_MASTER_SYS_v1")
+            .font(Theme.vt323(14))
+            .tracking(2)
+            .foregroundColor(Theme.ink)
+            .frame(height: 32)
+            .frame(maxWidth: .infinity)
+            .background(Theme.surfaceContainerHigh)
+            .overlay(
+                Rectangle()
+                    .frame(height: Theme.borderHeavy)
+                    .foregroundColor(Theme.ink),
+                alignment: .bottom
+            )
+    }
+
+    // MARK: - Score chip (brutalist)
+
+    private var scoreChip: some View {
+        let score = store.averageFocusScore(days: 7)
+        return HStack(spacing: Theme.s2) {
+            Text("SCORE")
+                .font(Theme.vt323(11))
+                .tracking(2)
+                .foregroundColor(Theme.inkMuted)
+            Text("\(Int(score))%")
+                .font(Theme.vt323(22))
+                .foregroundColor(scoreColor(score))
+        }
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, 4)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     // MARK: - Tab Button
 
     private func tabButton(_ title: String, index: Int) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) { selectedTab = index }
+            withAnimation(.easeInOut(duration: 0.15)) { selectedTab = index }
         } label: {
             Text(title)
-                .font(.custom(pixelFont, size: 15))
-                .foregroundColor(selectedTab == index ? primaryText : tertiaryText)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
+                .font(Theme.vt323(14))
+                .tracking(1.5)
+                .foregroundColor(selectedTab == index ? Theme.ink : Theme.inkMuted)
+                .padding(.horizontal, Theme.s2)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
                 .background(
-                    Group {
-                        if selectedTab == index {
-                            RoundedRectangle(cornerRadius: 7)
-                                .fill(Color.white.opacity(0.5))
-                                .shadow(color: .black.opacity(0.04), radius: 3)
-                        }
-                    }
+                    selectedTab == index
+                        ? Theme.mint
+                        : Color.clear
+                )
+                .overlay(
+                    selectedTab == index
+                        ? Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd)
+                        : nil
                 )
         }
         .buttonStyle(.plain)
@@ -203,12 +191,15 @@ struct DashboardView: View {
     // MARK: - Today View
 
     private var todayView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                glassStatCard("SESSIONS", value: "\(store.todaySessions().count)", color: .cyan)
-                glassStatCard("FOCUSED", value: "\(todayFocusedMinutes())m", color: .green)
-                glassStatCard("DISTRACTIONS", value: "\(todayDistractions())", color: .orange)
-                glassStatCard("SCORE", value: "\(Int(todayScore()))%", color: scoreColor(todayScore()))
+        VStack(alignment: .leading, spacing: Theme.s4) {
+            // Section title with border-bottom underline + score chip right
+            sectionTitleBar("TODAY: FOCUS DASHBOARD", trailing: { AnyView(scoreChip) })
+
+            HStack(spacing: Theme.s3) {
+                glassStatCard("SESSIONS", value: "\(store.todaySessions().count)", color: Theme.ink)
+                glassStatCard("FOCUSED", value: "\(todayFocusedMinutes())m", color: Theme.ink)
+                glassStatCard("DISTRACTIONS", value: "\(todayDistractions())", color: Theme.red)
+                glassStatCard("SCORE", value: "\(Int(todayScore()))%", color: Theme.ink, active: true)
             }
 
             if !store.todaySessions().isEmpty {
@@ -259,10 +250,12 @@ struct DashboardView: View {
     // MARK: - History View
 
     private var historyView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                glassStatCard("THIS WEEK", value: "\(store.weekSessions().count)", color: .cyan)
-                glassStatCard("TOTAL FOCUS", value: "\(store.totalFocusedMinutes(days: 7))m", color: .green)
+        VStack(alignment: .leading, spacing: Theme.s4) {
+            sectionTitleBar("HISTORY")
+
+            HStack(spacing: Theme.s3) {
+                glassStatCard("THIS WEEK", value: "\(store.weekSessions().count)", color: Theme.ink)
+                glassStatCard("TOTAL FOCUS", value: "\(store.totalFocusedMinutes(days: 7))m", color: Theme.ink)
                 glassStatCard("AVG SCORE", value: "\(Int(store.averageFocusScore(days: 7)))%", color: scoreColor(store.averageFocusScore(days: 7)))
             }
 
@@ -402,7 +395,9 @@ struct DashboardView: View {
     // MARK: - Distractions View
 
     private var distractionsView: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Theme.s4) {
+            sectionTitleBar("DISTRACTION LEAKS", titleColor: Theme.red)
+
             let topApps = store.topDistractingApps(days: 7)
             if !topApps.isEmpty {
                 glassChartCard(title: "TOP DISTRACTING APPS (7 DAYS)") {
@@ -514,69 +509,96 @@ struct DashboardView: View {
     // MARK: - Focus Hacks View
 
     private var focusHacksView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("PERSONALIZED FOCUS HACKS")
+        VStack(alignment: .leading, spacing: Theme.s4) {
+            sectionTitleBar("FOCUS HACKS")
 
             let tips = FocusHacksEngine.generateTips(from: store)
-            ForEach(tips) { tip in
-                tipCard(tip)
+            let pairs = stride(from: 0, to: tips.count, by: 2).map { i in
+                (tips[i], i + 1 < tips.count ? tips[i + 1] : nil)
+            }
+            ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
+                HStack(alignment: .top, spacing: Theme.s3) {
+                    tipCard(pair.0)
+                    if let second = pair.1 {
+                        tipCard(second)
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                }
             }
         }
-        .padding(20)
+        .padding(Theme.s4)
     }
 
-    // MARK: - Life OS View (v2)
+    // MARK: - Life OS View — matches Stitch section 3 with balanced columns
 
     private var lifeOSView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // v2 — daily K greeting (first open of day only)
+        VStack(alignment: .leading, spacing: Theme.s3) {
+            // Section banner — ink fill, white text, inline
+            HStack {
+                Text("LIFE OS")
+                    .font(Theme.vt323(22))
+                    .tracking(2)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, Theme.s3)
+                    .padding(.vertical, 4)
+                    .background(Theme.ink)
+                Spacer()
+            }
+
+            // Greeting — full width
             if showDailyGreeting {
                 dailyGreetingCard
             }
 
-            // v2 — active block context (from Lil Room Blocks/)
-            sectionHeader("ACTIVE BLOCK")
-            activeBlockCard
-
-            // v2 — in-progress kanban cards
-            sectionHeader("IN-PROGRESS CARDS")
-            kanbanCard
-
-            // Detox card
-            sectionHeader("DETOX PROTOCOL")
-            detoxCard
-
-            // v2 — leak log stats (only if detox ever used)
-            if LeakLog.countAll() > 0 {
-                sectionHeader("LEAK LOG")
-                leakLogCard
+            // Block countdown banner — full width, shows days left until active block ends.
+            if let block = BlockReader.loadActiveBlock(),
+               let daysLeft = blockDaysLeft(block.dates),
+               daysLeft >= 0 {
+                BlockCountdownBanner(
+                    blockName: blockPillText(block),
+                    daysLeft: daysLeft
+                )
             }
 
-            // K rates (last 7 days)
-            sectionHeader("K — IDENTITY RATES (7 DAYS)")
+            // 2-col grid — column A: Active Block + Ventures, column B: Detox + Leak Log.
+            // Balances tall Active Block (KPI list) with tall Detox (big number + LED strip)
+            // and medium Ventures (bars) with medium Leak Log (text + CTA).
+            HStack(alignment: .top, spacing: Theme.s3) {
+                VStack(alignment: .leading, spacing: Theme.s3) {
+                    activeBlockCard
+                    ventureCard
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(alignment: .leading, spacing: Theme.s3) {
+                    detoxCard
+                    if LeakLog.countAll() > 0 {
+                        leakLogCard
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            // K Identity Rates — full width
             kRatesCard
 
-            // Venture distribution this week
-            sectionHeader("VENTURE DISTRIBUTION (7 DAYS)")
-            ventureCard
+            // 2-col grid — column A: Kanban (capped), column B: Thinking + Report stacked
+            HStack(alignment: .top, spacing: Theme.s3) {
+                kanbanCard
+                    .frame(maxWidth: .infinity)
 
-            // Trails walked this week
-            sectionHeader("TRAILS WALKED (7 DAYS)")
-            trailsCard
+                VStack(alignment: .leading, spacing: Theme.s3) {
+                    thinkingTaxCard
+                    reportCard
+                }
+                .frame(maxWidth: .infinity)
+            }
 
-            // v2 — custom user protocols (CRUD)
-            sectionHeader("PROTOCOLS")
+            // Protocols — full width
             userProtocolsCard
-
-            // v2 — thinking-tax metric (7-day avg)
-            sectionHeader("THINKING-TAX (7 DAYS)")
-            thinkingTaxCard
-
-            // Weekly report generator
-            sectionHeader("WEEKLY REPORT")
-            reportCard
         }
-        .padding(20)
+        .padding(Theme.s3)
     }
 
     // MARK: - v2 Daily greeting
@@ -584,63 +606,52 @@ struct DashboardView: View {
     private var dailyGreetingCard: some View {
         let yesterdayK = computeYesterdayKRates()
         let dormantIdentities = Identity.allCases.filter { (yesterdayK[$0] ?? 0) == 0 }
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("☀️ good morning")
-                    .font(.custom(pixelFont, size: 18))
-                    .foregroundColor(primaryText)
-                    .tracking(0.5)
-                Spacer()
-                Button {
-                    DailyGreeting.markShown()
-                    withAnimation(.easeInOut(duration: 0.25)) { showDailyGreeting = false }
-                } label: {
-                    Text("DISMISS")
-                        .font(.custom(pixelFont, size: 12))
-                        .foregroundColor(tertiaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.plain)
-            }
-
-            Text("yesterday's K check")
-                .font(.custom(pixelFont, size: 12))
-                .foregroundColor(tertiaryText)
-                .tracking(0.5)
-
-            HStack(spacing: 16) {
-                ForEach(Identity.allCases, id: \.self) { id in
-                    let n = yesterdayK[id] ?? 0
-                    VStack(spacing: 2) {
-                        Text("\(id.emoji) \(n)")
-                            .font(.custom(pixelFont, size: 16))
-                            .foregroundColor(n > 0 ? primaryText : tertiaryText)
-                        Text(id.displayName.uppercased())
-                            .font(.custom(pixelFont, size: 10))
-                            .foregroundColor(tertiaryText)
-                            .tracking(0.5)
+        let passedAll = dormantIdentities.isEmpty
+        return HStack(alignment: .center, spacing: Theme.s3) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("☀ good morning, litt")
+                    .font(Theme.vt323(24))
+                    .foregroundColor(Theme.ink)
+                HStack(spacing: Theme.s2) {
+                    if passedAll {
+                        Text("✓ Yesterday's K check passed")
+                            .font(Theme.vt323(13))
+                            .foregroundColor(Color(red: 0.0, green: 0.43, blue: 0.13))
+                    } else {
+                        Text("✓ Yesterday's K check logged")
+                            .font(Theme.vt323(13))
+                            .foregroundColor(Color(red: 0.0, green: 0.43, blue: 0.13))
+                        Text("|")
+                            .font(Theme.vt323(13))
+                            .foregroundColor(Theme.inkMuted)
+                        let names = dormantIdentities.map { $0.displayName.capitalized }.joined(separator: ", ")
+                        Text("△ \(names) identity dormant")
+                            .font(Theme.vt323(13))
+                            .foregroundColor(Theme.red)
                     }
                 }
             }
-
-            Divider().padding(.vertical, 4)
-
-            if dormantIdentities.isEmpty {
-                Text("all 3 identities walked yesterday. keep the rhythm.")
-                    .font(.custom(pixelFont, size: 13))
-                    .foregroundColor(secondaryText)
-                    .italic()
-            } else {
-                let names = dormantIdentities.map { "\($0.emoji) \($0.displayName.lowercased())" }.joined(separator: ", ")
-                Text("dormant yesterday: \(names). which trail do you walk today?")
-                    .font(.custom(pixelFont, size: 13))
-                    .foregroundColor(secondaryText)
-                    .italic()
-                    .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button {
+                DailyGreeting.markShown()
+                withAnimation(.easeInOut(duration: 0.25)) { showDailyGreeting = false }
+            } label: {
+                Text("×")
+                    .font(Theme.vt323(16))
+                    .foregroundColor(Theme.inkMuted)
+                    .frame(width: 22, height: 22)
+                    .background(Theme.surfaceContainer)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
             }
+            .buttonStyle(.plain)
         }
-        .glassCard()
+        .padding(Theme.s3)
+        .frame(maxWidth: .infinity)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     private func computeYesterdayKRates() -> [Identity: Int] {
@@ -664,77 +675,94 @@ struct DashboardView: View {
     // MARK: - v2 User protocols CRUD
 
     private var userProtocolsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Active protocols list
+        VStack(alignment: .leading, spacing: Theme.s3) {
+            engravedLabel("ACTIVE PROTOCOLS")
+
             if userProtocolStore.activeProtocols.isEmpty {
-                Text("No custom protocols yet. Add one below — HYROX block, no-phone window, weekly fast, anything time-bound.")
-                    .font(.custom(pixelFont, size: 13))
-                    .foregroundColor(tertiaryText)
+                Text("No custom protocols yet. Add one below.")
+                    .font(Theme.vt323(13))
+                    .foregroundColor(Theme.inkMuted)
                     .italic()
-                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, Theme.s2)
             } else {
-                ForEach(userProtocolStore.activeProtocols) { p in
-                    HStack(spacing: 8) {
-                        Text(p.emoji ?? "·")
-                            .font(.system(size: 14))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name)
-                                .font(.custom(pixelFont, size: 15))
-                                .foregroundColor(primaryText)
+                // 3-up tile grid
+                let cols = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
+                LazyVGrid(columns: cols, spacing: Theme.s2) {
+                    ForEach(userProtocolStore.activeProtocols) { p in
+                        HStack(spacing: 4) {
+                            Text(p.name.uppercased())
+                                .font(Theme.vt323(12))
+                                .tracking(1)
+                                .foregroundColor(Theme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Spacer(minLength: 0)
                             if let days = p.daysRemaining {
-                                Text("\(days) day\(days == 1 ? "" : "s") remaining")
-                                    .font(.custom(pixelFont, size: 11))
-                                    .foregroundColor(tertiaryText)
-                            } else {
-                                Text("ongoing")
-                                    .font(.custom(pixelFont, size: 11))
-                                    .foregroundColor(tertiaryText)
+                                Text("\(days)D")
+                                    .font(Theme.vt323(10))
+                                    .foregroundColor(Theme.inkMuted)
                             }
+                            Button {
+                                userProtocolStore.remove(id: p.id)
+                            } label: {
+                                Text("×")
+                                    .font(Theme.vt323(12))
+                                    .foregroundColor(Theme.inkMuted)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        Spacer()
-                        if let prog = p.progress {
-                            Text("\(Int(prog * 100))%")
-                                .font(.custom(pixelFont, size: 13))
-                                .foregroundColor(secondaryText)
-                        }
-                        Button {
-                            userProtocolStore.remove(id: p.id)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundColor(tertiaryText)
-                                .frame(width: 18, height: 18)
-                                .background(Color.black.opacity(0.05), in: Circle())
-                        }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, Theme.s2)
+                        .padding(.vertical, Theme.s2)
+                        .frame(maxWidth: .infinity)
+                        .background(Theme.bg)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
                     }
-                    .padding(.vertical, 3)
                 }
             }
 
-            Divider()
-
-            // Add new protocol form
+            // Add row: input + ADD button
             if showAddProtocol {
                 addProtocolForm
             } else {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.15)) { showAddProtocol = true }
-                } label: {
-                    Text("+ NEW PROTOCOL")
-                        .font(.custom(pixelFont, size: 13))
-                        .foregroundColor(primaryText)
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: Theme.s2) {
+                    Text("+ add protocol...")
+                        .font(Theme.vt323(13))
+                        .foregroundColor(Theme.inkMuted)
+                        .padding(.horizontal, Theme.s2)
                         .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.white.opacity(0.4))
-                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.bg)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                        .onTapGesture {
+                            withAnimation(.easeInOut(duration: 0.15)) { showAddProtocol = true }
+                        }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { showAddProtocol = true }
+                    } label: {
+                        Text("ADD")
+                            .font(Theme.vt323(13))
+                            .tracking(1.5)
+                            .foregroundColor(Theme.ink)
+                            .padding(.horizontal, Theme.s4)
+                            .padding(.vertical, 6)
+                            .background(
+                                Rectangle()
+                                    .fill(Theme.mint)
+                                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     private var addProtocolForm: some View {
@@ -855,56 +883,134 @@ struct DashboardView: View {
     private var activeBlockCard: some View {
         Group {
             if let block = BlockReader.loadActiveBlock() {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.s2) {
+                    // Header row: engraved label on left, dates on right
                     HStack {
-                        Text("📦 \(block.name)")
-                            .font(.custom(pixelFont, size: 18))
-                            .foregroundColor(primaryText)
+                        engravedLabel("ACTIVE BLOCK")
                         Spacer()
                         if !block.dates.isEmpty {
-                            Text(block.dates)
-                                .font(.custom(pixelFont, size: 13))
-                                .foregroundColor(tertiaryText)
+                            Text(block.dates.uppercased())
+                                .font(Theme.vt323(12))
+                                .tracking(1)
+                                .foregroundColor(Theme.ink.opacity(0.65))
                         }
                     }
-                    if !block.outcome.isEmpty {
-                        Text(block.outcome)
-                            .font(.custom(pixelFont, size: 14))
-                            .foregroundColor(secondaryText)
-                            .italic()
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+
                     if !block.kpis.isEmpty {
-                        Divider().padding(.vertical, 4)
-                        ForEach(block.kpis) { kpi in
-                            HStack(alignment: .top, spacing: 6) {
-                                Text("#\(kpi.number)")
-                                    .font(.custom(pixelFont, size: 12))
-                                    .foregroundColor(tertiaryText)
-                                    .frame(width: 28, alignment: .leading)
-                                Text(kpi.name)
-                                    .font(.custom(pixelFont, size: 13))
-                                    .foregroundColor(primaryText)
-                                    .lineLimit(1)
-                                Spacer()
-                                Text(kpi.current)
-                                    .font(.custom(pixelFont, size: 12))
-                                    .foregroundColor(kpiStateColor(kpi.current))
-                                    .lineLimit(1)
+                        VStack(spacing: 5) {
+                            ForEach(block.kpis) { kpi in
+                                HStack(spacing: 6) {
+                                    Text("#\(kpi.number): \(kpi.name)")
+                                        .font(Theme.vt323(14))
+                                        .foregroundColor(Theme.ink)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                        .layoutPriority(1)
+                                    Spacer(minLength: 8)
+                                    Text(shortKpiCurrent(kpi.current).uppercased())
+                                        .font(Theme.vt323(16))
+                                        .foregroundColor(kpiStateColor(kpi.current))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }
+                                .padding(.bottom, 4)
+                                .overlay(
+                                    Rectangle()
+                                        .frame(height: 1)
+                                        .foregroundColor(Theme.ink.opacity(0.25)),
+                                    alignment: .bottom
+                                )
                             }
                         }
+                        .padding(.top, Theme.s2)
                     }
                 }
-                .glassCard()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Theme.s3)
+                .background(
+                    Rectangle()
+                        .fill(Theme.white)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                )
             } else {
-                Text("No active block found in Lil Room Blocks folder.")
-                    .font(.custom(pixelFont, size: 14))
-                    .foregroundColor(tertiaryText)
-                    .italic()
-                    .padding(.vertical, 8)
-                    .glassCard()
+                VStack(alignment: .leading, spacing: Theme.s2) {
+                    engravedLabel("ACTIVE BLOCK")
+                    Text("No active block found in Lil Room Blocks folder.")
+                        .font(Theme.vt323(13))
+                        .foregroundColor(Theme.inkMuted)
+                        .italic()
+                        .padding(.vertical, Theme.s2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Theme.s3)
+                .background(
+                    Rectangle()
+                        .fill(Theme.white)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                )
             }
         }
+    }
+
+    /// Combines block name + outcome into a banner label. "Block 1" + "Make it real" → "BLOCK 1 · MAKE IT REAL".
+    /// Uses middle-dot separator (Stitch convention) and truncates outcome to a single fragment
+    /// by cutting at the first colon/hyphen so nested colons don't stack.
+    private func blockPillText(_ block: BlockReader.Block) -> String {
+        if block.outcome.isEmpty { return block.name }
+        var outcome = block.outcome
+            .replacingOccurrences(of: "Block outcome:", with: "")
+            .replacingOccurrences(of: "outcome:", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        // Cut outcome at the first colon or en-dash — keeps only the headline fragment.
+        for sep in [":", " — ", " – ", " - "] {
+            if let r = outcome.range(of: sep) {
+                outcome = String(outcome[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+                break
+            }
+        }
+        let short = outcome.count > 28 ? String(outcome.prefix(28)) + "…" : outcome
+        return "\(block.name) · \(short)"
+    }
+
+    /// Parses block.dates like "Apr 13 — Apr 19" and returns days left from today.
+    /// Returns nil if parsing fails. Accepts em-dash, en-dash, and hyphen separators.
+    private func blockDaysLeft(_ dates: String) -> Int? {
+        let separators: [String] = [" — ", " – ", " - "]
+        var parts: [String] = []
+        for sep in separators {
+            if dates.contains(sep) {
+                parts = dates.components(separatedBy: sep)
+                break
+            }
+        }
+        guard parts.count == 2,
+              let endStr = parts.last?.trimmingCharacters(in: .whitespaces) else { return nil }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        let currentYear = Calendar.current.component(.year, from: Date())
+
+        for pattern in ["MMM d yyyy", "MMM d, yyyy", "MMMM d yyyy"] {
+            formatter.dateFormat = pattern
+            if let end = formatter.date(from: "\(endStr) \(currentYear)") {
+                let days = Calendar.current.dateComponents([.day],
+                    from: Calendar.current.startOfDay(for: Date()),
+                    to: Calendar.current.startOfDay(for: end)).day ?? 0
+                return days
+            }
+        }
+        return nil
+    }
+
+    /// Shortens verbose KPI current values like "DONE (SEEDING WEEKEND)" → "DONE".
+    /// Keeps just the status keyword; strips parenthetical context.
+    private func shortKpiCurrent(_ current: String) -> String {
+        let trimmed = current.trimmingCharacters(in: .whitespaces)
+        if let parenIndex = trimmed.firstIndex(of: "(") {
+            return String(trimmed[..<parenIndex]).trimmingCharacters(in: .whitespaces)
+        }
+        // Cap at 12 chars for layout sanity
+        return trimmed.count > 12 ? String(trimmed.prefix(12)) + "…" : trimmed
     }
 
     private func kpiStateColor(_ current: String) -> Color {
@@ -918,48 +1024,65 @@ struct DashboardView: View {
 
     private var kanbanCard: some View {
         let cards = KanbanReader.loadActiveCards()
-        return Group {
+        return VStack(alignment: .leading, spacing: Theme.s2) {
+            engravedLabel("KANBAN QUEUE")
+
             if cards.isEmpty {
-                Text("No in-progress cards found in Backlog Kanban.md")
-                    .font(.custom(pixelFont, size: 14))
-                    .foregroundColor(tertiaryText)
+                Text("No in-progress cards in Backlog Kanban.md")
+                    .font(Theme.vt323(13))
+                    .foregroundColor(Theme.inkMuted)
                     .italic()
-                    .padding(.vertical, 8)
-                    .glassCard()
+                    .padding(.vertical, Theme.s2)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(cards.prefix(15)) { card in
-                        HStack(spacing: 8) {
-                            Text(columnDot(card.column))
-                                .font(.system(size: 10))
+                let cap = 4
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(cards.prefix(cap)) { card in
+                        HStack(spacing: Theme.s2) {
+                            Circle()
+                                .fill(columnDotColor(card.column))
+                                .frame(width: 8, height: 8)
                             Text(card.title)
-                                .font(.custom(pixelFont, size: 14))
-                                .foregroundColor(primaryText)
+                                .font(Theme.vt323(14))
+                                .foregroundColor(Theme.ink)
+                                .lineLimit(1)
                             Spacer()
-                            Text(card.column.uppercased())
-                                .font(.custom(pixelFont, size: 10))
-                                .foregroundColor(tertiaryText)
-                                .tracking(0.5)
                         }
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, Theme.s2)
+                        .padding(.vertical, 4)
+                        .background(Theme.bg)
+                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
                     }
-                    if cards.count > 15 {
-                        Text("+ \(cards.count - 15) more")
-                            .font(.custom(pixelFont, size: 12))
-                            .foregroundColor(tertiaryText)
+                    if cards.count > cap {
+                        HStack {
+                            Spacer()
+                            Text("+ \(cards.count - cap) MORE")
+                                .font(Theme.vt323(11))
+                                .tracking(1.5)
+                                .foregroundColor(Theme.ink.opacity(0.65))
+                                .padding(.horizontal, Theme.s2)
+                                .padding(.vertical, 2)
+                                .overlay(Rectangle().stroke(Theme.ink.opacity(0.5), lineWidth: 1))
+                        }
+                        .padding(.top, 2)
                     }
                 }
-                .glassCard()
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
-    private func columnDot(_ column: String) -> String {
+    private func columnDotColor(_ column: String) -> Color {
         let c = column.lowercased()
-        if c.contains("in progress") { return "🔵" }
-        if c.contains("block") { return "🟡" }
-        if c.contains("backlog") { return "⚪️" }
-        return "·"
+        if c.contains("in progress") { return Theme.red }
+        if c.contains("block") { return Theme.yellow }
+        if c.contains("backlog") { return Theme.mint }
+        return Theme.inkMuted
     }
 
     // MARK: - v2 Leak log card
@@ -967,35 +1090,40 @@ struct DashboardView: View {
     private var leakLogCard: some View {
         let total = LeakLog.countAll()
         let week = LeakLog.countRecent(days: 7)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("🩸 \(week) this week · \(total) all time")
-                    .font(.custom(pixelFont, size: 15))
-                    .foregroundColor(primaryText)
-                Spacer()
-                Button {
-                    if let url = URL(string: "file://" + NSHomeDirectory() + "/Documents/LifeOS/02_Logs/Loli%20Sessions/detox-leaks.md") {
-                        NSWorkspace.shared.open(url)
-                    }
-                } label: {
-                    Text("OPEN LOG")
-                        .font(.custom(pixelFont, size: 12))
-                        .foregroundColor(secondaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(Color.white.opacity(0.4))
-                        )
+        return VStack(alignment: .leading, spacing: Theme.s3) {
+            engravedLabel("LEAK LOG")
+
+            Text("\(week) this week · \(total) all time. Counter never resets — data, not punishment.")
+                .font(Theme.vt323(13))
+                .foregroundColor(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                if let url = URL(string: "file://" + NSHomeDirectory() + "/Documents/LifeOS/02_Logs/Loli%20Sessions/detox-leaks.md") {
+                    NSWorkspace.shared.open(url)
                 }
-                .buttonStyle(.plain)
+            } label: {
+                Text("OPEN LOG")
+                    .font(Theme.vt323(18))
+                    .tracking(2.5)
+                    .foregroundColor(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.s3)
+                    .background(
+                        Rectangle()
+                            .fill(Theme.mint)
+                            .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                    )
             }
-            Text("Counter never resets — data, not punishment (rule 4).")
-                .font(.custom(pixelFont, size: 12))
-                .foregroundColor(tertiaryText)
-                .italic()
+            .buttonStyle(.plain)
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     // MARK: - v2 Thinking-tax card
@@ -1004,90 +1132,160 @@ struct DashboardView: View {
         let recent = store.weekSessions().filter { $0.completed }
         let totalTax = recent.map(\.thinkingTaxSeconds).reduce(0, +)
         let taxMinutes = totalTax / 60
-        let avg = recent.isEmpty ? 0 : totalTax / recent.count
 
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("⏳ \(taxMinutes)m total · \(avg)s avg per session")
-                    .font(.custom(pixelFont, size: 15))
-                    .foregroundColor(primaryText)
-                Spacer()
+        return HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                engravedLabel("THINKING-TAX")
+                Text("\(taxMinutes)m total")
+                    .font(Theme.vt323(22))
+                    .foregroundColor(Theme.ink)
+                    .padding(.top, 2)
             }
-            Text("Time spent choosing what to do. Character rule 2: thinking ≠ execution.")
-                .font(.custom(pixelFont, size: 12))
-                .foregroundColor(tertiaryText)
-                .italic()
+            Spacer()
+            Text("⏳")
+                .font(.system(size: 34))
         }
-        .glassCard()
+        .frame(maxWidth: .infinity)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.bg)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     private var detoxCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.s2) {
             HStack {
-                Text(detoxTracker.isActive ? "🛡️ DETOX ACTIVE" : "🛡️ DETOX")
-                    .font(.custom(pixelFont, size: 16))
-                    .foregroundColor(secondaryText)
-                    .tracking(1)
+                engravedLabel("DETOX PROTOCOL")
                 Spacer()
                 if detoxTracker.isActive {
-                    Button("RESET") { detoxTracker.reset() }
-                        .font(.custom(pixelFont, size: 13))
-                        .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2))
-                        .buttonStyle(.plain)
-                } else {
-                    Button("START 21-DAY") { detoxTracker.start() }
-                        .font(.custom(pixelFont, size: 13))
-                        .foregroundColor(primaryText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.white.opacity(0.4))
-                        )
-                        .buttonStyle(.plain)
+                    Button {
+                        detoxTracker.reset()
+                    } label: {
+                        Text("RESET")
+                            .font(Theme.vt323(11))
+                            .tracking(1.5)
+                            .foregroundColor(Theme.red)
+                            .padding(.horizontal, Theme.s2)
+                            .padding(.vertical, 2)
+                            .background(
+                                Rectangle()
+                                    .fill(Theme.white)
+                                    .overlay(Rectangle().stroke(Theme.red, lineWidth: Theme.borderStd))
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+
             if let day = detoxTracker.currentDay {
                 if detoxTracker.isInSustained, let susDay = detoxTracker.sustainedDay {
-                    Text("Sustained · day \(susDay)")
-                        .font(.custom(pixelFont, size: 24))
-                        .foregroundColor(primaryText)
+                    Text("SUS/\(susDay)")
+                        .font(Theme.vt323(32))
+                        .foregroundColor(Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 } else {
-                    Text("Day \(day) of 21")
-                        .font(.custom(pixelFont, size: 24))
-                        .foregroundColor(primaryText)
-                    detoxDotStrip(day: day)
+                    Text("\(String(format: "%02d", day))/21")
+                        .font(Theme.vt323(32))
+                        .foregroundColor(Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
+
                 if let phase = detoxTracker.phase {
-                    Text(phase.rawValue.uppercased())
-                        .font(.custom(pixelFont, size: 13))
-                        .foregroundColor(tertiaryText)
-                        .tracking(1)
+                    HStack {
+                        Spacer()
+                        Text("PHASE \(phaseNumber(day: day)): \(phase.rawValue.uppercased())")
+                            .font(Theme.vt323(13))
+                            .tracking(1.5)
+                            .foregroundColor(Theme.ink)
+                            .padding(.horizontal, Theme.s3)
+                            .padding(.vertical, 3)
+                            .background(
+                                Rectangle()
+                                    .fill(Theme.mint)
+                                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                            )
+                        Spacer()
+                    }
                 }
-                if let msg = detoxTracker.phaseMessage {
-                    Text(msg)
-                        .font(.custom(pixelFont, size: 14))
-                        .foregroundColor(secondaryText)
-                        .italic()
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+
+                detoxLEDStrip(day: day)
+                    .padding(.top, 4)
             } else {
-                Text("Not started. 21 days. No resets on leaks — counter keeps climbing. You log, you learn, you don't restart.")
-                    .font(.custom(pixelFont, size: 14))
-                    .foregroundColor(secondaryText)
+                Button {
+                    detoxTracker.start()
+                } label: {
+                    Text("START 21-DAY")
+                        .font(Theme.vt323(13))
+                        .tracking(1.5)
+                        .foregroundColor(Theme.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Theme.s2)
+                        .background(
+                            Rectangle()
+                                .fill(Theme.yellow)
+                                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
+                        )
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+
+                Text("21 days. No resets on leaks — counter keeps climbing.")
+                    .font(Theme.vt323(12))
+                    .foregroundColor(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
-    private func detoxDotStrip(day: Int) -> some View {
+    /// Long 21-cell LED strip — light container (cream) with phase-colored cells.
+    /// Each cell has a 1px ink outline so empty cells read as "slots" and lit cells
+    /// read as "filled slots". Matches the brutalist card palette of surrounding cards.
+    private func detoxLEDStrip(day: Int) -> some View {
         HStack(spacing: 3) {
             ForEach(1...21, id: \.self) { i in
-                Circle()
-                    .fill(i <= day ? Color.green.opacity(0.65) : Color.black.opacity(0.15))
-                    .frame(width: 8, height: 8)
+                Rectangle()
+                    .fill(i <= day ? ledColor(for: i) : Theme.surfaceContainer)
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: 1))
+                    .frame(width: 10, height: 20)
             }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Theme.s2)
+        .padding(.vertical, Theme.s2)
+        .background(
+            Rectangle()
+                .fill(Theme.bg)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
+    }
+
+    private func ledColor(for day: Int) -> Color {
+        switch day {
+        case 1...3: return Theme.red
+        case 4...7: return Theme.orange
+        case 8...14: return Theme.yellow
+        case 15...21: return Theme.mint
+        default: return Theme.phaseSustained
+        }
+    }
+
+    private func phaseNumber(day: Int) -> Int {
+        switch day {
+        case 1...3: return 1
+        case 4...7: return 2
+        case 8...14: return 3
+        case 15...21: return 4
+        default: return 5
         }
     }
 
@@ -1099,50 +1297,101 @@ struct DashboardView: View {
             by: { Identity(rawValue: $0.kIdentity!) ?? .builder }
         ).mapValues { $0.count }
 
-        return VStack(alignment: .leading, spacing: 10) {
-            ForEach(Identity.allCases, id: \.self) { identity in
-                let count = counts[identity] ?? 0
-                HStack {
-                    Text("\(identity.emoji) \(identity.displayName.uppercased())")
-                        .font(.custom(pixelFont, size: 16))
-                        .foregroundColor(primaryText)
-                        .frame(width: 140, alignment: .leading)
-                    GeometryReader { geo in
-                        let pct = min(1.0, Double(count) / 7.0)
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(Color.black.opacity(0.08))
-                                .frame(height: 8)
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(kBarColor(count: count))
-                                .frame(width: geo.size.width * pct, height: 8)
+        // Prior week for trend delta
+        let priorKQ = store.sessions.filter {
+            $0.completed && $0.countsTowardK && $0.kIdentity != nil &&
+            Calendar.current.dateComponents([.day], from: $0.startTime, to: Date()).day.map { $0 >= 7 && $0 < 14 } ?? false
+        }
+        let priorCounts: [Identity: Int] = Dictionary(
+            grouping: priorKQ,
+            by: { Identity(rawValue: $0.kIdentity!) ?? .builder }
+        ).mapValues { $0.count }
+
+        return VStack(alignment: .leading, spacing: Theme.s3) {
+            engravedLabel("K IDENTITY RATES")
+
+            VStack(spacing: Theme.s2) {
+                ForEach(Identity.allCases, id: \.self) { identity in
+                    let count = counts[identity] ?? 0
+                    let prior = priorCounts[identity] ?? 0
+                    let delta = count - prior
+                    HStack(spacing: Theme.s3) {
+                        Text(identity.displayName.uppercased())
+                            .font(Theme.vt323(13))
+                            .tracking(1)
+                            .foregroundColor(count == 0 ? Theme.red : Theme.ink)
+                            .frame(width: 84)
+                            .padding(.vertical, 4)
+                            .background(Theme.bg)
+                            .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+
+                        // Bar — capped to leave room for stats on the right
+                        GeometryReader { geo in
+                            let pct = min(1.0, Double(count) / 7.0)
+                            ZStack(alignment: .leading) {
+                                // Track — red tint for dormant so the "empty" state reads visually
+                                Rectangle()
+                                    .fill(count == 0 ? Theme.red.opacity(0.12) : Theme.surfaceContainer)
+                                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                                Rectangle()
+                                    .fill(kBarColor(count: count))
+                                    .frame(width: geo.size.width * pct)
+                            }
+                            .frame(height: 20)
                         }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 20)
+                        .layoutPriority(1)
+
+                        Text("\(count)/7")
+                            .font(Theme.vt323(14))
+                            .foregroundColor(count == 0 ? Theme.red : Theme.ink)
+                            .frame(width: 42, alignment: .trailing)
+
+                        HStack(spacing: 4) {
+                            Text(kStatusLabel(count: count))
+                                .font(Theme.vt323(12))
+                                .tracking(1.5)
+                            Text(trendIcon(delta: delta))
+                                .font(Theme.vt323(12))
+                        }
+                        .foregroundColor(kStatusColor(count: count))
+                        .frame(width: 128, alignment: .trailing)
                     }
-                    .frame(height: 10)
-                    Text("\(count) / 7")
-                        .font(.custom(pixelFont, size: 14))
-                        .foregroundColor(secondaryText)
-                        .frame(width: 56, alignment: .trailing)
-                    Text(kStatusLabel(count: count))
-                        .font(.custom(pixelFont, size: 12))
-                        .foregroundColor(kBarColor(count: count))
-                        .frame(width: 90, alignment: .trailing)
                 }
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     private func kBarColor(count: Int) -> Color {
-        if count == 0 { return Color(red: 0.85, green: 0.2, blue: 0.2) }
-        if count <= 2 { return Color(red: 0.85, green: 0.5, blue: 0.0) }
-        return Color(red: 0.15, green: 0.7, blue: 0.3)
+        if count == 0 { return Theme.red }
+        if count <= 2 { return Theme.yellow }
+        return Theme.mint
+    }
+
+    private func kStatusColor(count: Int) -> Color {
+        if count == 0 { return Theme.red }
+        if count <= 2 { return Color(red: 0.7, green: 0.5, blue: 0.0) }
+        return Color(red: 0.0, green: 0.43, blue: 0.13)
     }
 
     private func kStatusLabel(count: Int) -> String {
-        if count == 0 { return "⚠️ DORMANT" }
+        if count == 0 { return "DORMANT" }
         if count <= 2 { return "SLIPPING" }
-        return "✅ HOLDING"
+        return "HOLDING"
+    }
+
+    private func trendIcon(delta: Int) -> String {
+        if delta > 0 { return "[▲ +\(delta)]" }
+        if delta < 0 { return "[▼ \(delta)]" }
+        return "[▬]"
     }
 
     private var ventureCard: some View {
@@ -1151,111 +1400,145 @@ struct DashboardView: View {
             .mapValues { $0.map(\.totalDurationSeconds).reduce(0, +) / 60 }
         let totalMin = byVenture.values.reduce(0, +)
 
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: Theme.s2) {
+            engravedLabel("VENTURE DISTRIBUTION")
+
             if byVenture.isEmpty {
-                Text("No tagged sessions this week. Pick a venture at session start to see distribution.")
-                    .font(.custom(pixelFont, size: 14))
-                    .foregroundColor(tertiaryText)
+                Text("No tagged sessions this week.")
+                    .font(Theme.vt323(13))
+                    .foregroundColor(Theme.inkMuted)
                     .italic()
+                    .padding(.vertical, Theme.s2)
             } else {
-                ForEach(byVenture.sorted { $0.value > $1.value }, id: \.key) { (key, min) in
-                    let pct = totalMin > 0 ? Int(Double(min) / Double(totalMin) * 100) : 0
-                    let v = Venture(rawValue: key)
-                    HStack {
-                        Text("\(v?.emoji ?? "·") \(v?.displayName ?? key)")
-                            .font(.custom(pixelFont, size: 15))
-                            .foregroundColor(primaryText)
-                            .frame(width: 160, alignment: .leading)
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color.black.opacity(0.08))
-                                    .frame(height: 6)
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color.cyan.opacity(0.6))
-                                    .frame(width: geo.size.width * (Double(min) / Double(max(1, totalMin))), height: 6)
+                VStack(spacing: 4) {
+                    ForEach(Array(byVenture.sorted { $0.value > $1.value }.enumerated()), id: \.offset) { idx, pair in
+                        let (key, min) = pair
+                        let pct = totalMin > 0 ? Int(Double(min) / Double(totalMin) * 100) : 0
+                        let v = Venture(rawValue: key)
+                        HStack(spacing: Theme.s2) {
+                            Text(v?.displayName ?? key)
+                                .font(Theme.vt323(12))
+                                .foregroundColor(Theme.ink)
+                                .frame(width: 64, alignment: .trailing)
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Rectangle()
+                                        .fill(Theme.surfaceContainer)
+                                        .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                                    Rectangle()
+                                        .fill(ventureBarColor(idx))
+                                        .frame(width: geo.size.width * (Double(min) / Double(max(1, totalMin))))
+                                }
+                                .frame(height: 12)
                             }
+                            .frame(height: 12)
+                            Text("\(pct)%")
+                                .font(Theme.vt323(12))
+                                .foregroundColor(Theme.ink)
+                                .frame(width: 36, alignment: .trailing)
                         }
-                        .frame(height: 8)
-                        Text("\(min)m")
-                            .font(.custom(pixelFont, size: 14))
-                            .foregroundColor(secondaryText)
-                            .frame(width: 50, alignment: .trailing)
-                        Text("\(pct)%")
-                            .font(.custom(pixelFont, size: 14))
-                            .foregroundColor(tertiaryText)
-                            .frame(width: 44, alignment: .trailing)
                     }
                 }
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
+    }
+
+    private func ventureBarColor(_ index: Int) -> Color {
+        switch index {
+        case 0: return Theme.mint
+        case 1: return Theme.yellow
+        case 2: return Theme.pink
+        default: return Theme.surfaceVariant
+        }
     }
 
     private var trailsCard: some View {
         let weekKQ = store.weekSessions().filter { $0.completed && $0.countsTowardK && $0.trail != nil }
         let trailCount = Dictionary(grouping: weekKQ, by: { $0.trail! }).mapValues { $0.count }
 
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: Theme.s2) {
+            engravedLabel("TRAILS WALKED")
+
             if trailCount.isEmpty {
-                Text("No trails walked this week. Pick a trail at session start (K-qualifying ≥ 25 min).")
-                    .font(.custom(pixelFont, size: 14))
-                    .foregroundColor(tertiaryText)
+                Text("No trails walked this week.")
+                    .font(Theme.vt323(13))
+                    .foregroundColor(Theme.inkMuted)
                     .italic()
+                    .padding(.vertical, Theme.s2)
             } else {
-                ForEach(trailCount.sorted { $0.value > $1.value }, id: \.key) { (key, count) in
-                    let t = Trail(rawValue: key)
-                    HStack {
-                        Text("\(t?.identity.emoji ?? "·") \(t?.displayName ?? key)")
-                            .font(.custom(pixelFont, size: 15))
-                            .foregroundColor(primaryText)
-                        Spacer()
-                        Text("\(count) step\(count == 1 ? "" : "s")")
-                            .font(.custom(pixelFont, size: 14))
-                            .foregroundColor(secondaryText)
+                VStack(spacing: 4) {
+                    ForEach(trailCount.sorted { $0.value > $1.value }, id: \.key) { (key, count) in
+                        let t = Trail(rawValue: key)
+                        HStack {
+                            Text("\(t?.identity.emoji ?? "·") \(t?.displayName ?? key)")
+                                .font(Theme.vt323(13))
+                                .foregroundColor(Theme.ink)
+                            Spacer()
+                            Text("\(count) step\(count == 1 ? "" : "s")")
+                                .font(Theme.vt323(12))
+                                .foregroundColor(Theme.inkMuted)
+                        }
+                        .padding(.vertical, 2)
                     }
                 }
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     private var reportCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Generates a markdown report at ~/Documents/LifeOS/02_Logs/Loli Sessions/Weekly/YYYY-Www.md with summary, K rates, venture split, and trails walked.")
-                .font(.custom(pixelFont, size: 13))
-                .foregroundColor(secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button {
-                    if let url = WeeklyReportGenerator.generate(from: store) {
-                        lastReportPath = url.path
-                    } else {
-                        lastReportPath = "— no completed sessions this week —"
-                    }
-                } label: {
-                    Text("GENERATE WEEKLY REPORT")
-                        .font(.custom(pixelFont, size: 14))
-                        .foregroundColor(primaryText)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7)
-                                .fill(Color.white.opacity(0.5))
-                        )
+        VStack(alignment: .leading, spacing: Theme.s3) {
+            engravedLabel("WEEKLY REPORT")
+
+            Button {
+                if let url = WeeklyReportGenerator.generate(from: store) {
+                    lastReportPath = url.path
+                } else {
+                    lastReportPath = "— no completed sessions this week —"
                 }
-                .buttonStyle(.plain)
-                Spacer()
+            } label: {
+                Text("GENERATE")
+                    .font(Theme.vt323(18))
+                    .tracking(2.5)
+                    .foregroundColor(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.s3)
+                    .background(
+                        Rectangle()
+                            .fill(Theme.mint)
+                            .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+                    )
             }
+            .buttonStyle(.plain)
+
             if let path = lastReportPath {
                 Text(path)
-                    .font(.custom(pixelFont, size: 12))
-                    .foregroundColor(tertiaryText)
+                    .font(Theme.vt323(11))
+                    .foregroundColor(Theme.inkMuted)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.white)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     // MARK: - Glass Components
@@ -1271,26 +1554,73 @@ struct DashboardView: View {
         .glassCard()
     }
 
-    private func glassStatCard(_ title: String, value: String, color: Color) -> some View {
-        VStack(spacing: 6) {
+    private func glassStatCard(_ title: String, value: String, color: Color, active: Bool = false) -> some View {
+        VStack(spacing: 4) {
+            Text(title.uppercased())
+                .font(Theme.vt323(11))
+                .tracking(1)
+                .foregroundColor(Theme.inkMuted)
             Text(value)
-                .font(.custom(pixelFont, size: 26))
-                .foregroundColor(primaryText)
-            Text(title)
-                .font(.custom(pixelFont, size: 11))
-                .foregroundColor(secondaryText)
-                .tracking(0.5)
+                .font(Theme.vt323(26))
+                .foregroundColor(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
-        .glassCard(cornerRadius: 10, padding: 12)
+        .padding(.vertical, Theme.s3)
+        .padding(.horizontal, Theme.s2)
+        .background(
+            Rectangle()
+                .fill(active ? Theme.mint : Theme.surfaceContainer)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
+    /// Legacy inline section header used within tab content (no underline).
     private func sectionHeader(_ text: String) -> some View {
-        Text(text)
-            .font(.custom(pixelFont, size: 18))
-            .foregroundColor(secondaryText)
-            .tracking(1)
-            .padding(.top, 4)
+        Text(text.uppercased())
+            .font(Theme.vt323(14))
+            .foregroundColor(Theme.inkMuted)
+            .tracking(1.5)
+            .padding(.top, Theme.s2)
+    }
+
+    /// Stitch-style section title bar with heavy border underline + optional trailing chip.
+    @ViewBuilder
+    private func sectionTitleBar(
+        _ text: String,
+        titleColor: Color = Theme.ink,
+        trailing: (() -> AnyView)? = nil
+    ) -> some View {
+        HStack(alignment: .center) {
+            Text(text.uppercased())
+                .font(Theme.vt323(22))
+                .tracking(2)
+                .foregroundColor(titleColor)
+            Spacer()
+            if let trailing = trailing {
+                trailing()
+            }
+        }
+        .padding(.bottom, 6)
+        .overlay(
+            Rectangle()
+                .frame(height: Theme.borderHeavy)
+                .foregroundColor(Theme.ink),
+            alignment: .bottom
+        )
+    }
+
+    /// Engraved label — small nested caps-tag used inside cards for metadata.
+    private func engravedLabel(_ text: String, bg: Color = Theme.bg) -> some View {
+        Text(text.uppercased())
+            .font(Theme.vt323(12))
+            .tracking(1.5)
+            .foregroundColor(Theme.ink.opacity(0.7))
+            .padding(.horizontal, Theme.s2)
+            .padding(.vertical, 3)
+            .background(bg)
+            .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
     }
 
     private func emptyState(_ text: String) -> some View {
@@ -1410,33 +1740,35 @@ struct DashboardView: View {
     }
 
     private func tipCard(_ tip: FocusTip) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.s2) {
             HStack {
-                Text(tip.category.rawValue)
-                    .font(.custom(pixelFont, size: 12))
-                    .foregroundColor(categoryColor(tip.category))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(categoryColor(tip.category).opacity(0.12))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5)
-                            .stroke(categoryColor(tip.category).opacity(0.3), lineWidth: 1)
-                    )
+                Text(tip.category.rawValue.uppercased())
+                    .font(Theme.vt323(11))
+                    .tracking(1.5)
+                    .foregroundColor(categoryTextColor(tip.category))
+                    .padding(.horizontal, Theme.s2)
+                    .padding(.vertical, 2)
+                    .background(categoryBgColor(tip.category))
+                    .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
                 Spacer()
             }
             Text(tip.title)
-                .font(.custom(pixelFont, size: 21))
-                .foregroundColor(primaryText)
+                .font(Theme.vt323(18))
+                .foregroundColor(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Text(tip.description)
-                .font(.custom(pixelFont, size: 15))
-                .foregroundColor(secondaryText)
+                .font(Theme.vt323(13))
+                .foregroundColor(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(2)
         }
-        .glassCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .background(
+            Rectangle()
+                .fill(Theme.bg)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderStd))
+        )
     }
 
     // MARK: - Helpers
@@ -1454,6 +1786,20 @@ struct DashboardView: View {
         case .environment: return Color(red: 0.8, green: 0.5, blue: 0.0)
         case .mindset: return Color(red: 0.5, green: 0.3, blue: 0.8)
         }
+    }
+
+    // Stitch category pill colors — solid bg + ink border.
+    private func categoryBgColor(_ cat: FocusTip.Category) -> Color {
+        switch cat {
+        case .pattern: return Theme.mintSoft
+        case .technique: return Color(red: 0.0, green: 0.43, blue: 0.13)   // #006E21 dark green
+        case .environment: return Theme.yellow
+        case .mindset: return Theme.pink
+        }
+    }
+
+    private func categoryTextColor(_ cat: FocusTip.Category) -> Color {
+        cat == .technique ? .white : Theme.ink
     }
 
     private func todayFocusedMinutes() -> Int {

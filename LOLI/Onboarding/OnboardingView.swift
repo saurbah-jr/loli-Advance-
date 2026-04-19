@@ -61,7 +61,6 @@ struct OnboardingView: View {
                     .padding(.vertical, Theme.s2)
                     .background(Theme.yellow)
                     .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
-                    .shadow(color: Theme.ink, radius: 0, x: -3, y: 3)
             }
             .buttonStyle(.plain)
         }
@@ -95,7 +94,6 @@ struct OnboardingView: View {
                     .padding(.vertical, Theme.s2)
                     .background(Theme.mint)
                     .overlay(Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy))
-                    .shadow(color: Theme.ink, radius: 0, x: -3, y: 3)
             }
             .buttonStyle(.plain)
         }
