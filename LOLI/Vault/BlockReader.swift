@@ -19,6 +19,11 @@ enum BlockReader {
         let current: String
     }
 
+
+
+
+
+
     private static let blocksPath = "Documents/LifeOS/06_WorkOS/Lil Room/Blocks"
 
     /// Loads the most recent (highest-numbered) active block file in the Blocks folder.
@@ -30,14 +35,18 @@ enum BlockReader {
             return nil
         }
 
-        let blockFiles = contents.filter {
-            $0.lastPathComponent.hasPrefix("Block ") && $0.pathExtension == "md"
+        // Match "Block N ..." where N is a digit. Rejects "Block Template", "Block Log", etc.
+        let blockFiles = contents.filter { url in
+            guard url.pathExtension == "md",
+                  url.lastPathComponent.hasPrefix("Block ") else { return false }
+            let afterPrefix = url.lastPathComponent.dropFirst("Block ".count)
+            return afterPrefix.first?.isNumber == true
         }
 
-        // Prefer files with `status: active` in frontmatter, then most recently modified.
+        // Prefer files with `status: active` inside the frontmatter block (not anywhere in the body).
         let activeFile = blockFiles.first { file in
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { return false }
-            return text.contains("status: active")
+            return frontmatterContains(text, needle: "status: active")
         }
 
         let target: URL? = activeFile ?? blockFiles.sorted {
@@ -126,5 +135,15 @@ enum BlockReader {
         }
 
         return Block(name: name, dates: dates, outcome: outcome, kpis: kpis)
+    }
+
+    private static func frontmatterContains(_ content: String, needle: String) -> Bool {
+        let lines = content.components(separatedBy: "\n")
+        guard lines.first == "---" else { return false }
+        for i in 1..<lines.count {
+            if lines[i] == "---" { return false }
+            if lines[i].contains(needle) { return true }
+        }
+        return false
     }
 }

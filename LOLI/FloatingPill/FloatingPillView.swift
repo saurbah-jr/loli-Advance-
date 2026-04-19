@@ -17,7 +17,7 @@ struct FloatingPillView: View {
     private let pixelFont = "VT323-Regular"
 
     private var pillWidth: CGFloat {
-        detoxTracker.isActive ? 240 : 180
+        detoxTracker.isActive ? 280 : 180
     }
 
     /// Shared shape reused for background, overlays, and border — ensures zero seams.
@@ -112,7 +112,7 @@ struct FloatingPillView: View {
 
     private var idleBrandText: some View {
         HStack(spacing: 4) {
-            Text("LOLI")
+            Text("ISHU")
                 .font(.custom(pixelFont, size: 14))
                 .foregroundColor(.black.opacity(0.55))
                 .tracking(1.5)

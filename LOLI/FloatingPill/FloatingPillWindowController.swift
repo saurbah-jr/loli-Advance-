@@ -32,7 +32,7 @@ class FloatingPillWindowController {
 
         // Extra padding so glow + shadow aren't clipped by window bounds.
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 270, height: 60),
+            contentRect: NSRect(x: 0, y: 0, width: 310, height: 60),
             styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false

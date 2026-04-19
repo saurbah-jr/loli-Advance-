@@ -24,7 +24,7 @@ class DashboardWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "LOLI - Focus Dashboard"
+        window.title = "ISHU - Focus Dashboard"
         window.contentView = hostingView
         window.center()
         window.isReleasedWhenClosed = false

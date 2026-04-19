@@ -126,45 +126,59 @@ class NotchController: ObservableObject {
         timerState.onSessionStart = { [weak self] name in
             guard let self else { return }
 
-            // v2 — pull Life OS tags from TimerState set in the pickers.
-            // If trail is set, auto-infer capability (X) + identity (K).
+            // Kick off the heavy stuff immediately — camera is async, trackers are light.
+            self.cameraManager.start()
+            self.appSwitchTracker.startTracking()
+
+            // Snapshot the main-actor values we need before jumping off.
             let venture = self.timerState.selectedVenture
             let trailKey = self.timerState.selectedTrail
-            var xCapability: String? = nil
-            var kIdentity: String? = nil
-            if let key = trailKey, let trail = Trail(rawValue: key) {
-                xCapability = trail.capability
-                kIdentity = trail.identity.rawValue
-            }
+            let whyZ = self.timerState.whyZ
+            let popoverOpenedAt = self.timerState.popoverOpenedAt
+            let detoxActive = self.detoxTracker.isActive
+            let userSlugs = self.userProtocolStore.activeSlugs
 
-            // Compute thinking-tax: seconds between popover opening and session start
-            var thinkingTax = 0
-            if let opened = self.timerState.popoverOpenedAt {
-                thinkingTax = Int(Date().timeIntervalSince(opened))
-            }
+            // Defer the disk read (BlockReader reads Obsidian vault files — can be slow
+            // if iCloud is evicting) + session record build onto a background queue so
+            // the START click returns instantly and the UI doesn't beachball.
+            Task.detached(priority: .userInitiated) { [weak self] in
+                var xCapability: String? = nil
+                var kIdentity: String? = nil
+                if let key = trailKey, let trail = Trail(rawValue: key) {
+                    xCapability = trail.capability
+                    kIdentity = trail.identity.rawValue
+                }
 
-            // Auto-attach active protocols (detox + block + user-defined)
-            var activeProtocols: [String] = []
-            if self.detoxTracker.isActive {
-                activeProtocols.append("dopamine-detox")
-            }
-            if let block = BlockReader.loadActiveBlock() {
-                activeProtocols.append(block.name.lowercased().replacingOccurrences(of: " ", with: "-"))
-            }
-            activeProtocols.append("q2-85-day")
-            activeProtocols.append(contentsOf: self.userProtocolStore.activeSlugs)
+                var thinkingTax = 0
+                if let opened = popoverOpenedAt {
+                    thinkingTax = Int(Date().timeIntervalSince(opened))
+                }
 
-            self.currentSession = FocusSession(
-                name: name,
-                venture: venture,
-                trail: trailKey,
-                xCapability: xCapability,
-                kIdentity: kIdentity,
-                protocols: activeProtocols,
-                whyZ: self.timerState.whyZ.isEmpty ? nil : self.timerState.whyZ,
-                thinkingTaxSeconds: thinkingTax
-            )
-            self.appSwitchTracker.startTracking()
+                var activeProtocols: [String] = []
+                if detoxActive {
+                    activeProtocols.append("dopamine-detox")
+                }
+                if let block = BlockReader.loadActiveBlock() {
+                    activeProtocols.append(block.name.lowercased().replacingOccurrences(of: " ", with: "-"))
+                }
+                activeProtocols.append("q2-85-day")
+                activeProtocols.append(contentsOf: userSlugs)
+
+                let session = FocusSession(
+                    name: name,
+                    venture: venture,
+                    trail: trailKey,
+                    xCapability: xCapability,
+                    kIdentity: kIdentity,
+                    protocols: activeProtocols,
+                    whyZ: whyZ.isEmpty ? nil : whyZ,
+                    thinkingTaxSeconds: thinkingTax
+                )
+
+                await MainActor.run {
+                    self?.currentSession = session
+                }
+            }
 
             // v2 — on session start, collapse the notch. Pill stays visible with the timer ticking.
             Task { @MainActor in
@@ -184,6 +198,7 @@ class NotchController: ObservableObject {
             self.sessionStore.save(session)
             self.currentSession = nil
             self.appSwitchTracker.stopTracking()
+            self.cameraManager.stop()
 
             // v2 — re-expand notch after session ends so user can set up the next one.
             Task { @MainActor in
@@ -217,7 +232,7 @@ class NotchController: ObservableObject {
 
         // Send a system notification with high priority
         let content = UNMutableNotificationContent()
-        content.title = "LOLI: Stay Focused!"
+        content.title = "ISHU: Stay Focused!"
         content.body = "You switched to \(toApp). Get back to \"\(currentSession?.name ?? "your task")\"!"
         content.sound = .default
         content.interruptionLevel = .timeSensitive
@@ -239,6 +254,8 @@ class NotchController: ObservableObject {
         cameraManager.onFrame = { [weak self] buffer in
             self?.focusDetector.processFrame(buffer)
         }
+        // Request permission at launch but do NOT start capture.
+        // Camera starts only when a focus session begins (see setupSessionTracking).
         cameraManager.requestAccess()
     }
 
@@ -306,7 +323,11 @@ class NotchController: ObservableObject {
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.cameraManager.requestAccess()
+            guard let self else { return }
+            // Only resume camera if a session is active — no reason to burn CPU on wake otherwise.
+            if self.timerState.isRunning {
+                self.cameraManager.start()
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreText
 import Sparkle
+import AVFoundation
 
 @main
 struct LOLIApp: App {
@@ -54,7 +55,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "eyes", accessibilityDescription: "LOLI")
+            button.image = NSImage(systemSymbolName: "eyes", accessibilityDescription: "ISHU")
         }
         let menu = NSMenu()
         let dashboardItem = NSMenuItem(title: "Focus Dashboard", action: #selector(openDashboard), keyEquivalent: "d")
@@ -65,9 +66,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         checkForUpdates.target = updaterController
         menu.addItem(checkForUpdates)
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit LOLI", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit ISHU", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem?.menu = menu
 
+        // Request camera permission BEFORE any LOLI UI appears.
+        // Otherwise the pill's borderless floating window can hide the system dialog.
+        let camStatus = AVCaptureDevice.authorizationStatus(for: .video)
+        if camStatus == .notDetermined {
+            // Bring the app to front so the TCC dialog isn't buried.
+            NSApp.activate(ignoringOtherApps: true)
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
+                Task { @MainActor in
+                    self?.launchLoliUI()
+                }
+            }
+        } else {
+            launchLoliUI()
+        }
+    }
+
+    @MainActor
+    private func launchLoliUI() {
         notchController = NotchController()
         notchController?.show()
     }

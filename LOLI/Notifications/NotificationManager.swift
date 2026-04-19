@@ -7,7 +7,7 @@ class NotificationManager {
 
     static func sendTimerComplete(minutes: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "LOLI"
+        content.title = "ISHU"
         content.body = "Focus session complete! \(minutes) min of great work."
         content.sound = .default
 

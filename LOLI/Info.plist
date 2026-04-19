@@ -12,6 +12,8 @@
     <string>6.0</string>
     <key>CFBundleName</key>
     <string>$(PRODUCT_NAME)</string>
+    <key>CFBundleDisplayName</key>
+    <string>ISHU</string>
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
@@ -21,7 +23,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
     <key>NSCameraUsageDescription</key>
-    <string>LOLI uses the camera to detect if you're focused on your screen.</string>
+    <string>ISHU uses the camera to detect if you're focused on your screen.</string>
     <key>LSUIElement</key>
     <true/>
     <key>CFBundleIconFile</key>

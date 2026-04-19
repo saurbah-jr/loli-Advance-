@@ -20,11 +20,11 @@ struct OnboardingView: View {
 
     private var welcomeStep: some View {
         VStack(spacing: 16) {
-            Text("WELCOME TO LOLI")
+            Text("WELCOME TO ISHU")
                 .font(.custom("VT323", size: 24))
                 .foregroundColor(Color.black.opacity(0.8))
 
-            Text("LOLI watches if you're focused and reacts when you look away.")
+            Text("ISHU watches if you're focused and reacts when you look away.")
                 .foregroundColor(Color.black.opacity(0.6))
                 .multilineTextAlignment(.center)
 
