@@ -1,95 +1,105 @@
 import SwiftUI
 
-/// Small always-on-top floating pill per Loli v2 spec (Option A).
-/// Shows pixel eyes + timer + detox phase progress (when active) + ❤ Litt branding.
-/// Double-tap to expand notch for setup. Draggable by window background.
+/// Always-on-top floating pill, brutalist redesign (Analog Terminal aesthetic).
+/// Eyes + timer (or brand) + detox LED strip in a single unified pill.
+/// Double-tap to expand notch. Right-click for context menu.
 struct FloatingPillView: View {
     @ObservedObject var timerState: TimerState
     @ObservedObject var detoxTracker: DetoxTracker
     var onExpand: () -> Void
     var onStop: () -> Void
 
-    @State private var pulse: Bool = false
     @State private var heartBeat: Bool = false
     @State private var isHovering: Bool = false
-    @State private var leakFlash: Bool = false
-
-    private let pixelFont = "VT323-Regular"
 
     private var pillWidth: CGFloat {
-        detoxTracker.isActive ? 280 : 180
+        // 4 states: idle · running-only · detox-only · running+detox
+        switch (detoxTracker.isActive, timerState.isRunning) {
+        case (false, false): return 150
+        case (false, true):  return 195
+        case (true, false):  return 215
+        case (true, true):   return 255
+        }
     }
 
-    /// Shared shape reused for background, overlays, and border — ensures zero seams.
-    private let pillShape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    // Brutalist: zero radius, sharp rectangle. "Square button floating on screen."
+
+    // MARK: - Color logic
+
+    private var pillFill: Color {
+        // White by default. Only distraction states override (orange/red warning).
+        switch timerState.distractionPhase {
+        case .critical: return Theme.red
+        case .angry: return Theme.orange
+        default: return Theme.white
+        }
+    }
+
+    private var pillTextColor: Color {
+        timerState.distractionPhase == .critical ? Color.white : Theme.ink
+    }
+
+    private var mascotMood: IshuMood {
+        switch timerState.distractionPhase {
+        case .critical: return .critical
+        case .angry: return .angry
+        default:
+            if timerState.isRunning { return .lookingDown }
+            return .neutral
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            // Pixel eyes
-            RobotEyesView(mood: timerState.mood, phase: timerState.distractionPhase)
-                .frame(width: 52, height: 22)
+        HStack(spacing: Theme.s2) {
+            // Mascot eyes (compact)
+            IshuMascot(eyeSize: 14, mood: mascotMood, framed: false)
 
-            // Timer / idle text
+            // Timer + session name (running) OR idle brand
             if timerState.isRunning {
                 Text(timerState.displayText)
-                    .font(.custom(pixelFont, size: 18))
-                    .foregroundColor(.black.opacity(0.78))
+                    .font(Theme.vt323(18))
+                    .foregroundColor(pillTextColor)
                     .lineLimit(1)
+                    .fixedSize()
+
+                if !timerState.sessionName.isEmpty {
+                    Text("· \(timerState.sessionName)")
+                        .font(Theme.vt323(14))
+                        .foregroundColor(pillTextColor.opacity(0.75))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .layoutPriority(-1)
+                }
             } else if !detoxTracker.isActive {
                 idleBrandText
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
 
-            // Detox progress (when active)
+            // Detox strip (when active) — unified pill mode
             if detoxTracker.isActive {
-                detoxProgressBadge
+                detoxBadge
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, Theme.s2)
         .frame(width: pillWidth, height: 42)
-        // Single shared pill shape — app-icon clean glass, no seams
-        .background(.ultraThinMaterial, in: pillShape)
+        .background(pillFill)
+        .overlay(
+            Rectangle().stroke(Theme.ink, lineWidth: Theme.borderHeavy)
+        )
+        // Ink shadow block sits BEHIND the pill, offset to bottom-left.
+        // Only the uncovered portion (4px strip on bottom + left) is visible.
         .background(
-            LinearGradient(
-                colors: [
-                    Color.white.opacity(0.60),
-                    Color.white.opacity(0.25),
-                    Color.white.opacity(0.35)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            ),
-            in: pillShape
+            Rectangle()
+                .fill(Theme.ink)
+                .offset(x: -4, y: 4)
         )
-        // Inner top-edge highlight (glass reflection) — masked to the pill shape
-        .overlay(
-            pillShape
-                .stroke(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.95), Color.white.opacity(0.0)],
-                        startPoint: .top,
-                        endPoint: .center
-                    ),
-                    lineWidth: 1
-                )
-        )
-        // Hairline outer border
-        .overlay(
-            pillShape
-                .stroke(Color.white.opacity(0.35), lineWidth: 0.5)
-        )
-        // Clip any child overflow to the pill shape
-        .clipShape(pillShape)
-        // App-icon style drop shadow — neutral, soft, no color
-        .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 4)
-        .shadow(color: Color.black.opacity(0.08), radius: 2, x: 0, y: 1)
-        .scaleEffect(isHovering ? 1.025 : 1.0)
+        .scaleEffect(isHovering ? 1.02 : 1.0)
         .animation(.easeInOut(duration: 0.25), value: pillWidth)
         .animation(.easeInOut(duration: 0.15), value: isHovering)
+        .animation(.easeInOut(duration: 0.2), value: pillFill)
         .onHover { h in isHovering = h }
-        // Double-click = expand notch for setup / detail
         .onTapGesture(count: 2) { onExpand() }
         .contextMenu {
             Button("Open Setup / Dashboard") { onExpand() }
@@ -102,108 +112,65 @@ struct FloatingPillView: View {
                 Button("Stop Session") { onStop() }
             }
         }
-        .onAppear {
-            pulse = true
-            heartBeat = true
-        }
+        .onAppear { heartBeat = true }
     }
 
-    // MARK: - Idle brand text (❤ Litt)
+    // MARK: - Idle brand text (ISHU · ♥ LITT)
 
     private var idleBrandText: some View {
         HStack(spacing: 4) {
             Text("ISHU")
-                .font(.custom(pixelFont, size: 14))
-                .foregroundColor(.black.opacity(0.55))
+                .font(Theme.vt323(15))
                 .tracking(1.5)
-
+                .foregroundColor(Theme.ink)
             Text("·")
-                .font(.custom(pixelFont, size: 14))
-                .foregroundColor(.black.opacity(0.25))
-
-            Text("❤")
-                .font(.system(size: 11))
-                .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2))
-                .scaleEffect(heartBeat ? 1.15 : 1.0)
-                .animation(
-                    .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                    value: heartBeat
-                )
-
+                .font(Theme.vt323(15))
+                .foregroundColor(Theme.inkMuted)
+            beatingHeart(size: 11)
             Text("LITT")
-                .font(.custom(pixelFont, size: 14))
-                .foregroundColor(.black.opacity(0.55))
+                .font(Theme.vt323(15))
                 .tracking(1.5)
+                .foregroundColor(Theme.ink)
         }
     }
 
-    // MARK: - Detox progress badge
+    private func beatingHeart(size: CGFloat) -> some View {
+        Text("♥")
+            .font(.system(size: size))
+            .foregroundColor(Theme.red)
+            .scaleEffect(heartBeat ? 1.18 : 1.0)
+            .animation(
+                .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
+                value: heartBeat
+            )
+    }
+
+    // MARK: - Detox badge (21-LED strip + day label + heart/litt)
 
     @ViewBuilder
-    private var detoxProgressBadge: some View {
+    private var detoxBadge: some View {
         if let day = detoxTracker.currentDay {
-            VStack(alignment: .trailing, spacing: 3) {
-                // 21-dot progress strip with pulsing current day
-                HStack(spacing: 1.5) {
-                    ForEach(1...21, id: \.self) { i in
-                        Circle()
-                            .fill(
-                                i <= min(day, 21)
-                                    ? phaseColor(for: i)
-                                    : Color.black.opacity(0.12)
-                            )
-                            .frame(
-                                width: (i == min(day, 21) && pulse) ? 5 : 3,
-                                height: (i == min(day, 21) && pulse) ? 5 : 3
-                            )
-                            .shadow(
-                                color: (i == min(day, 21)) ? phaseColor(for: i).opacity(0.9) : .clear,
-                                radius: 2
-                            )
-                            .animation(
-                                .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                                value: pulse
-                            )
-                    }
-                }
+            VStack(alignment: .trailing, spacing: 2) {
+                LedStrip21(currentDay: day, dotSize: 4, gap: 1)
 
-                // Day + ❤ Litt row
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     Text(dayLabel(day: day))
-                        .font(.custom(pixelFont, size: 11))
-                        .foregroundColor(.black.opacity(0.6))
-                        .tracking(0.5)
-
+                        .font(Theme.vt323(10))
+                        .tracking(0.6)
+                        .foregroundColor(pillTextColor)
+                        .lineLimit(1)
+                        .fixedSize()
                     Text("·")
-                        .font(.custom(pixelFont, size: 11))
-                        .foregroundColor(.black.opacity(0.25))
-
-                    Text("❤")
-                        .font(.system(size: 8))
-                        .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2))
-                        .scaleEffect(heartBeat ? 1.15 : 1.0)
-                        .animation(
-                            .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                            value: heartBeat
-                        )
-
+                        .font(Theme.vt323(10))
+                        .foregroundColor(pillTextColor.opacity(0.5))
+                    beatingHeart(size: 8)
                     Text("LITT")
-                        .font(.custom(pixelFont, size: 10))
-                        .foregroundColor(.black.opacity(0.4))
-                        .tracking(0.5)
+                        .font(Theme.vt323(9))
+                        .tracking(0.6)
+                        .foregroundColor(pillTextColor.opacity(0.7))
+                        .fixedSize()
                 }
             }
-        }
-    }
-
-    /// Color per 21-day phase — withdrawal → restabilize → recalibration → consolidation → sustained.
-    private func phaseColor(for day: Int) -> Color {
-        switch day {
-        case 1...3:   return Color(red: 0.85, green: 0.2,  blue: 0.2)   // withdrawal — red
-        case 4...7:   return Color(red: 0.85, green: 0.5,  blue: 0.0)   // restabilize — orange
-        case 8...14:  return Color(red: 0.8,  green: 0.65, blue: 0.0)   // recalibration — yellow
-        case 15...21: return Color(red: 0.15, green: 0.7,  blue: 0.3)   // consolidation — green
-        default:      return Color(red: 0.2,  green: 0.5,  blue: 0.85)  // sustained — blue
         }
     }
 
@@ -218,9 +185,5 @@ struct FloatingPillView: View {
 
     private func logLeak() {
         LeakLog.append(detoxDay: detoxTracker.currentDay)
-        withAnimation(.easeInOut(duration: 0.2)) { leakFlash = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            withAnimation(.easeInOut(duration: 0.3)) { leakFlash = false }
-        }
     }
 }
