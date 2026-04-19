@@ -251,7 +251,6 @@ struct StatTile: View {
             alignment: .top
         )
         .brutalistBorder(width: Theme.borderStd)
-        .hardShadowSm()
     }
 }
 
@@ -395,6 +394,5 @@ struct SectionHeader: View {
             .padding(.vertical, Theme.s2)
             .background(fill)
             .brutalistBorder(width: Theme.borderStd)
-            .hardShadow()
     }
 }

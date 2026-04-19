@@ -1,6 +1,5 @@
 import SwiftUI
 
-private let pixelFont = "VT323-Regular"
 private let darkText = Theme.ink
 private let mutedText = Theme.inkMuted
 private let subtleText = Theme.ink.opacity(0.35)
@@ -63,7 +62,7 @@ struct TimerPopoverView: View {
 
             // Session name input
             TextField("What are you focusing on?", text: $timerState.sessionName)
-                .font(.custom(pixelFont, size: 15))
+                .font(Theme.vt323(15))
                 .foregroundColor(darkText)
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 10)
@@ -95,7 +94,7 @@ struct TimerPopoverView: View {
                         Text("🎧")
                             .font(.system(size: 11))
                         Text(lofiPlayer.isPlaying ? "LOFI ON" : "LOFI")
-                            .font(.custom(pixelFont, size: 13))
+                            .font(Theme.vt323(13))
                             .foregroundColor(lofiPlayer.isPlaying ? darkText : mutedText)
                     }
                     .padding(.horizontal, 10)
@@ -124,9 +123,9 @@ struct TimerPopoverView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text("♪")
-                            .font(.custom(pixelFont, size: 14))
+                            .font(Theme.vt323(14))
                         Text(soundEngine.soundEnabled ? "ON" : "OFF")
-                            .font(.custom(pixelFont, size: 13))
+                            .font(Theme.vt323(13))
                     }
                     .foregroundColor(soundEngine.soundEnabled ? mutedText : subtleText)
                     .padding(.horizontal, 8)
@@ -139,7 +138,7 @@ struct TimerPopoverView: View {
             if lofiPlayer.isPlaying {
                 VStack(spacing: 4) {
                     Text("\(lofiPlayer.currentStation?.emoji ?? "🎧") \(lofiPlayer.currentStation?.name ?? "Lofi")")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(mutedText)
 
                     Slider(value: Binding(
@@ -167,7 +166,7 @@ struct TimerPopoverView: View {
 
             // Credit
             Text("Made with \u{2764}\u{FE0F} Litt")
-                .font(.custom(pixelFont, size: 11))
+                .font(Theme.vt323(11))
                 .foregroundColor(subtleText)
         }
         .padding(.horizontal, 16)
@@ -211,10 +210,10 @@ struct TimerPopoverView: View {
     private func outputConfirmationBanner(for session: FocusSession) -> some View {
         VStack(spacing: 6) {
             Text("last session — did Y produce an artifact?")
-                .font(.custom(pixelFont, size: 11))
+                .font(Theme.vt323(11))
                 .foregroundColor(subtleText)
             Text(session.name.prefix(40))
-                .font(.custom(pixelFont, size: 13))
+                .font(Theme.vt323(13))
                 .foregroundColor(darkText)
                 .lineLimit(1)
             HStack(spacing: 6) {
@@ -222,7 +221,7 @@ struct TimerPopoverView: View {
                     updateOutput(for: session.id, exists: true)
                 } label: {
                     Text("✅ YES")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(darkText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
@@ -232,7 +231,7 @@ struct TimerPopoverView: View {
                     updateOutput(for: session.id, exists: false)
                 } label: {
                     Text("✗ NO")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(mutedText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
@@ -282,17 +281,17 @@ struct TimerPopoverView: View {
     private var contradictionHitsView: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("🔍 past vault entries mention this — check before re-deriving")
-                .font(.custom(pixelFont, size: 11))
+                .font(Theme.vt323(11))
                 .foregroundColor(subtleText)
                 .tracking(0.5)
             ForEach(vaultHits.prefix(3)) { hit in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(hit.displayName)
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(darkText)
                         .lineLimit(1)
                     Text(hit.snippet)
-                        .font(.custom(pixelFont, size: 10))
+                        .font(Theme.vt323(10))
                         .foregroundColor(mutedText)
                         .lineLimit(1)
                 }
@@ -323,13 +322,13 @@ struct TimerPopoverView: View {
             Text(zoneEmoji)
                 .font(.system(size: 10))
             Text(zoneText)
-                .font(.custom(pixelFont, size: 10))
+                .font(Theme.vt323(10))
                 .foregroundColor(subtleText)
                 .tracking(0.5)
             Spacer()
             if elapsedSinceOpen >= 30 {
                 Text("choosing: \(elapsedSinceOpen)s")
-                    .font(.custom(pixelFont, size: 10))
+                    .font(Theme.vt323(10))
                     .foregroundColor(elapsedSinceOpen >= 60
                         ? Color(red: 0.85, green: 0.4, blue: 0.0)
                         : subtleText)
@@ -359,16 +358,16 @@ struct TimerPopoverView: View {
     private var startAnywayPrompt: some View {
         VStack(spacing: 6) {
             Text("90s in — still picking. character rule 6:")
-                .font(.custom(pixelFont, size: 11))
+                .font(Theme.vt323(11))
                 .foregroundColor(subtleText)
             Text("blocks feel heavier than they are. start anyway?")
-                .font(.custom(pixelFont, size: 11))
+                .font(Theme.vt323(11))
                 .foregroundColor(mutedText)
             Button {
                 timerState.start(minutes: 15)
             } label: {
                 Text("START UGLY · 15 MIN")
-                    .font(.custom(pixelFont, size: 13))
+                    .font(Theme.vt323(13))
                     .foregroundColor(darkText)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -449,7 +448,7 @@ struct TimerPopoverView: View {
                 }
             } label: {
                 Text("START")
-                    .font(.custom(pixelFont, size: 18))
+                    .font(Theme.vt323(18))
                     .foregroundColor(darkText)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
@@ -461,7 +460,7 @@ struct TimerPopoverView: View {
                 withAnimation(.easeInOut(duration: 0.15)) { showCustom = true }
             } label: {
                 Text("CUSTOM")
-                    .font(.custom(pixelFont, size: 13))
+                    .font(Theme.vt323(13))
                     .foregroundColor(subtleText)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
@@ -475,7 +474,7 @@ struct TimerPopoverView: View {
             selectedMinutes = mins
         } label: {
             Text(mins == 0 ? "0:00" : "\(mins)")
-                .font(.custom(pixelFont, size: mins == 0 ? 15 : 20))
+                .font(Theme.vt323(mins == 0 ? 15 : 20))
                 .foregroundColor(selectedMinutes == mins ? darkText : mutedText)
                 .frame(width: 42, height: 42)
         }
@@ -485,11 +484,11 @@ struct TimerPopoverView: View {
     private var customTimerPicker: some View {
         VStack(spacing: 10) {
             Text("\(customMinutes)")
-                .font(.custom(pixelFont, size: 42))
+                .font(Theme.vt323(42))
                 .foregroundColor(darkText)
 
             Text("MINUTES")
-                .font(.custom(pixelFont, size: 14))
+                .font(Theme.vt323(14))
                 .foregroundColor(mutedText)
 
             Slider(value: Binding(
@@ -503,7 +502,7 @@ struct TimerPopoverView: View {
                     withAnimation(.easeInOut(duration: 0.15)) { showCustom = false }
                 } label: {
                     Text("BACK")
-                        .font(.custom(pixelFont, size: 16))
+                        .font(Theme.vt323(16))
                         .foregroundColor(mutedText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
@@ -514,7 +513,7 @@ struct TimerPopoverView: View {
                     timerState.start(minutes: customMinutes)
                 } label: {
                     Text("START")
-                        .font(.custom(pixelFont, size: 16))
+                        .font(Theme.vt323(16))
                         .foregroundColor(darkText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)

@@ -172,6 +172,7 @@ struct IshuMascot: View {
 struct ShakeEffectView: ViewModifier {
     let shaking: Bool
     @State private var offset: CGFloat = 0
+    @State private var shakeTimer: Timer?
 
     func body(content: Content) -> some View {
         content
@@ -184,18 +185,23 @@ struct ShakeEffectView: ViewModifier {
                 }
             }
             .onAppear { if shaking { startShake() } }
+            .onDisappear { stopShake() }
     }
 
     private func startShake() {
-        Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { timer in
-            guard shaking else { timer.invalidate(); return }
-            withAnimation(.linear(duration: 0.05)) {
-                offset = CGFloat.random(in: -3...3)
+        stopShake()
+        shakeTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { _ in
+            DispatchQueue.main.async {
+                withAnimation(.linear(duration: 0.05)) {
+                    offset = CGFloat.random(in: -3...3)
+                }
             }
         }
     }
 
     private func stopShake() {
+        shakeTimer?.invalidate()
+        shakeTimer = nil
         withAnimation(.easeOut(duration: 0.15)) { offset = 0 }
     }
 }

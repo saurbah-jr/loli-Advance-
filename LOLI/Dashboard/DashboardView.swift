@@ -1,8 +1,6 @@
 import SwiftUI
 import Charts
 
-private let pixelFont = "VT323-Regular"
-
 // Dashboard palette — routed through Theme so the whole view inherits the
 // Analog Terminal system (cream bg, ink text, mint/yellow/red semantic).
 private let cardFill = Theme.surfaceContainer
@@ -11,13 +9,12 @@ private let primaryText = Theme.ink
 private let secondaryText = Theme.ink.opacity(0.7)
 private let tertiaryText = Theme.ink.opacity(0.45)
 
-// MARK: - Brutalist Card Modifier (was GlassCard)
+// MARK: - Brutalist card surface (shared modifier for session rows, charts, empty states)
 
-/// Replaces the old glass card with a brutalist one: cream surface, ink border,
-/// zero radius, 4px block shadow. The cornerRadius arg is accepted but ignored —
-/// everything in this world is sharp rectangles.
-struct GlassCard: ViewModifier {
-    var cornerRadius: CGFloat = 0
+/// Cream surface with a 2px ink border. No shadow, no radius. Used for the internal
+/// card shapes that don't need per-card custom treatment (session rows, chart cards,
+/// distraction rows, empty states).
+private struct SurfaceCard: ViewModifier {
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
@@ -32,8 +29,8 @@ struct GlassCard: ViewModifier {
 }
 
 extension View {
-    func glassCard(cornerRadius: CGFloat = 0, padding: CGFloat = 16) -> some View {
-        modifier(GlassCard(cornerRadius: cornerRadius, padding: padding))
+    fileprivate func surfaceCard(padding: CGFloat = 16) -> some View {
+        modifier(SurfaceCard(padding: padding))
     }
 }
 
@@ -50,6 +47,13 @@ struct DashboardView: View {
     @State private var newProtocolEmoji: String = "🛡️"
     @State private var showAddProtocol: Bool = false
     @State private var showDailyGreeting: Bool = DailyGreeting.shouldShow
+
+    // Cached vault reads — avoid synchronous disk I/O on every SwiftUI render.
+    // Refreshed on appear and when LIFE OS tab gains focus.
+    @State private var cachedBlock: BlockReader.Block? = nil
+    @State private var cachedKanban: [KanbanReader.Card] = []
+    @State private var cachedLeakTotal: Int = 0
+    @State private var cachedLeakWeek: Int = 0
 
     var body: some View {
         ZStack {
@@ -118,6 +122,21 @@ struct DashboardView: View {
             }
         }
         .frame(minWidth: 720, minHeight: 560)
+        .onAppear { refreshVaultCache() }
+        .onChange(of: selectedTab) { _, newTab in
+            // Only refresh when switching INTO the LIFE OS tab — other tabs don't need it.
+            if newTab == 4 { refreshVaultCache() }
+        }
+    }
+
+    /// Synchronous file reads moved off the render path. Called on appear and when
+    /// LIFE OS tab gains focus. Runs on main thread (small reads, acceptable once
+    /// per tab-switch, not once per re-render).
+    private func refreshVaultCache() {
+        cachedBlock = BlockReader.loadActiveBlock()
+        cachedKanban = KanbanReader.loadActiveCards()
+        cachedLeakTotal = LeakLog.countAll()
+        cachedLeakWeek = LeakLog.countRecent(days: 7)
     }
 
     // MARK: - macOS Title Bar (terminal chrome)
@@ -211,7 +230,7 @@ struct DashboardView: View {
                             .foregroundStyle(Color.green.opacity(0.7))
                             .annotation(position: .overlay) {
                                 Text("\(focused)m")
-                                    .font(.custom(pixelFont, size: 18))
+                                    .font(Theme.vt323(18))
                                     .foregroundColor(.white)
                                     .shadow(color: .black.opacity(0.3), radius: 2)
                             }
@@ -219,7 +238,7 @@ struct DashboardView: View {
                             .foregroundStyle(Color.red.opacity(0.5))
                             .annotation(position: .overlay) {
                                 Text("\(distracted)m")
-                                    .font(.custom(pixelFont, size: 18))
+                                    .font(Theme.vt323(18))
                                     .foregroundColor(.white)
                                     .shadow(color: .black.opacity(0.3), radius: 2)
                             }
@@ -416,7 +435,7 @@ struct DashboardView: View {
                         .cornerRadius(5)
                         .annotation(position: .trailing) {
                             Text("\(app.count)x")
-                                .font(.custom(pixelFont, size: 14))
+                                .font(Theme.vt323(14))
                                 .foregroundColor(secondaryText)
                         }
                     }
@@ -500,7 +519,7 @@ struct DashboardView: View {
                         distractionRow(distraction)
                     }
                 }
-                .glassCard(cornerRadius: 10, padding: 8)
+                .surfaceCard(padding: 8)
             }
         }
         .padding(20)
@@ -552,7 +571,7 @@ struct DashboardView: View {
             }
 
             // Block countdown banner — full width, shows days left until active block ends.
-            if let block = BlockReader.loadActiveBlock(),
+            if let block = cachedBlock,
                let daysLeft = blockDaysLeft(block.dates),
                daysLeft >= 0 {
                 BlockCountdownBanner(
@@ -573,7 +592,7 @@ struct DashboardView: View {
 
                 VStack(alignment: .leading, spacing: Theme.s3) {
                     detoxCard
-                    if LeakLog.countAll() > 0 {
+                    if cachedLeakTotal > 0 {
                         leakLogCard
                     }
                 }
@@ -779,7 +798,7 @@ struct DashboardView: View {
                             .fill(Color.white.opacity(0.5))
                     )
                 TextField("protocol name (e.g. HYROX block)", text: $newProtocolName)
-                    .font(.custom(pixelFont, size: 13))
+                    .font(Theme.vt323(13))
                     .textFieldStyle(.plain)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
@@ -795,7 +814,7 @@ struct DashboardView: View {
                         newProtocolDays = d
                     } label: {
                         Text("\(d)d")
-                            .font(.custom(pixelFont, size: 12))
+                            .font(Theme.vt323(12))
                             .foregroundColor(newProtocolDays == d ? primaryText : tertiaryText)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -810,7 +829,7 @@ struct DashboardView: View {
                     newProtocolDays = 0
                 } label: {
                     Text("∞")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(newProtocolDays == 0 ? primaryText : tertiaryText)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -830,7 +849,7 @@ struct DashboardView: View {
                     }
                 } label: {
                     Text("CANCEL")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(tertiaryText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -863,7 +882,7 @@ struct DashboardView: View {
                     }
                 } label: {
                     Text("ADD")
-                        .font(.custom(pixelFont, size: 12))
+                        .font(Theme.vt323(12))
                         .foregroundColor(primaryText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -882,7 +901,7 @@ struct DashboardView: View {
 
     private var activeBlockCard: some View {
         Group {
-            if let block = BlockReader.loadActiveBlock() {
+            if let block = cachedBlock {
                 VStack(alignment: .leading, spacing: Theme.s2) {
                     // Header row: engraved label on left, dates on right
                     HStack {
@@ -974,6 +993,8 @@ struct DashboardView: View {
 
     /// Parses block.dates like "Apr 13 — Apr 19" and returns days left from today.
     /// Returns nil if parsing fails. Accepts em-dash, en-dash, and hyphen separators.
+    /// Handles year rollover: if the parsed date is more than 30 days in the past,
+    /// retries with currentYear+1 (block ending in January when today is December).
     private func blockDaysLeft(_ dates: String) -> Int? {
         let separators: [String] = [" — ", " – ", " - "]
         var parts: [String] = []
@@ -989,13 +1010,18 @@ struct DashboardView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         let currentYear = Calendar.current.component(.year, from: Date())
+        let todayStart = Calendar.current.startOfDay(for: Date())
 
         for pattern in ["MMM d yyyy", "MMM d, yyyy", "MMMM d yyyy"] {
             formatter.dateFormat = pattern
-            if let end = formatter.date(from: "\(endStr) \(currentYear)") {
+            for year in [currentYear, currentYear + 1] {
+                guard let end = formatter.date(from: "\(endStr) \(year)") else { continue }
                 let days = Calendar.current.dateComponents([.day],
-                    from: Calendar.current.startOfDay(for: Date()),
+                    from: todayStart,
                     to: Calendar.current.startOfDay(for: end)).day ?? 0
+                // If parsing with currentYear landed the block way in the past,
+                // it's likely a January block we misread — try currentYear+1.
+                if days < -30 && year == currentYear { continue }
                 return days
             }
         }
@@ -1023,7 +1049,7 @@ struct DashboardView: View {
     // MARK: - v2 Kanban cards
 
     private var kanbanCard: some View {
-        let cards = KanbanReader.loadActiveCards()
+        let cards = cachedKanban
         return VStack(alignment: .leading, spacing: Theme.s2) {
             engravedLabel("KANBAN QUEUE")
 
@@ -1088,8 +1114,8 @@ struct DashboardView: View {
     // MARK: - v2 Leak log card
 
     private var leakLogCard: some View {
-        let total = LeakLog.countAll()
-        let week = LeakLog.countRecent(days: 7)
+        let total = cachedLeakTotal
+        let week = cachedLeakWeek
         return VStack(alignment: .leading, spacing: Theme.s3) {
             engravedLabel("LEAK LOG")
 
@@ -1279,13 +1305,15 @@ struct DashboardView: View {
         }
     }
 
+    /// Phase 1-4 for day 1-21. Day > 21 means the user is in sustained phase —
+    /// clamp to phase 4 (CONSOLIDATE) since the 21-day protocol has ended.
+    /// The sustained day count is shown separately via `detoxTracker.sustainedDay`.
     private func phaseNumber(day: Int) -> Int {
         switch day {
-        case 1...3: return 1
-        case 4...7: return 2
-        case 8...14: return 3
-        case 15...21: return 4
-        default: return 5
+        case ..<4: return 1          // 1-3: withdrawal
+        case 4...7: return 2         // 4-7: restabilize
+        case 8...14: return 3        // 8-14: recalibrate
+        default: return 4            // 15+ (incl. sustained): consolidate
         }
     }
 
@@ -1297,10 +1325,16 @@ struct DashboardView: View {
             by: { Identity(rawValue: $0.kIdentity!) ?? .builder }
         ).mapValues { $0.count }
 
-        // Prior week for trend delta
+        // Prior week for trend delta — explicit date window [-14, -7) days from today start.
+        // Using startTime >= priorStart && startTime < priorEnd avoids the dateComponents
+        // overflow around week/month boundaries and compares apples-to-apples with this-week.
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: Date())
+        let priorStart = cal.date(byAdding: .day, value: -14, to: todayStart) ?? todayStart
+        let priorEnd = cal.date(byAdding: .day, value: -7, to: todayStart) ?? todayStart
         let priorKQ = store.sessions.filter {
             $0.completed && $0.countsTowardK && $0.kIdentity != nil &&
-            Calendar.current.dateComponents([.day], from: $0.startTime, to: Date()).day.map { $0 >= 7 && $0 < 14 } ?? false
+            $0.startTime >= priorStart && $0.startTime < priorEnd
         }
         let priorCounts: [Identity: Int] = Dictionary(
             grouping: priorKQ,
@@ -1546,12 +1580,12 @@ struct DashboardView: View {
     private func glassChartCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.custom(pixelFont, size: 16))
+                .font(Theme.vt323(16))
                 .foregroundColor(secondaryText)
                 .tracking(1)
             content()
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private func glassStatCard(_ title: String, value: String, color: Color, active: Bool = false) -> some View {
@@ -1625,11 +1659,11 @@ struct DashboardView: View {
 
     private func emptyState(_ text: String) -> some View {
         Text(text)
-            .font(.custom(pixelFont, size: 16))
+            .font(Theme.vt323(16))
             .foregroundColor(tertiaryText)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 40)
-            .glassCard()
+            .surfaceCard()
     }
 
     private func legendDot(color: Color, label: String) -> some View {
@@ -1638,7 +1672,7 @@ struct DashboardView: View {
                 .fill(color)
                 .frame(width: 8, height: 8)
             Text(label)
-                .font(.custom(pixelFont, size: 13))
+                .font(Theme.vt323(13))
                 .foregroundColor(secondaryText)
         }
     }
@@ -1649,10 +1683,10 @@ struct DashboardView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.name)
-                    .font(.custom(pixelFont, size: 18))
+                    .font(Theme.vt323(18))
                     .foregroundColor(primaryText)
                 Text(session.startTime, style: .time)
-                    .font(.custom(pixelFont, size: 13))
+                    .font(Theme.vt323(13))
                     .foregroundColor(tertiaryText)
             }
             Spacer()
@@ -1682,39 +1716,39 @@ struct DashboardView: View {
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text(session.formattedDuration)
-                    .font(.custom(pixelFont, size: 18))
+                    .font(Theme.vt323(18))
                     .foregroundColor(secondaryText)
                 HStack(spacing: 8) {
                     Text("\(session.distractionCount) dist.")
-                        .font(.custom(pixelFont, size: 13))
+                        .font(Theme.vt323(13))
                         .foregroundColor(tertiaryText)
                     Text("\(Int(session.focusScore))%")
-                        .font(.custom(pixelFont, size: 14))
+                        .font(Theme.vt323(14))
                         .foregroundColor(scoreColor(session.focusScore))
                 }
             }
         }
-        .glassCard(cornerRadius: 8, padding: 10)
+        .surfaceCard(padding: 10)
     }
 
     private func appDistractionRow(rank: Int, app: String, count: Int, seconds: Int) -> some View {
         HStack {
             Text("#\(rank)")
-                .font(.custom(pixelFont, size: 16))
+                .font(Theme.vt323(16))
                 .foregroundColor(tertiaryText)
                 .frame(width: 30)
             Text(app)
-                .font(.custom(pixelFont, size: 18))
+                .font(Theme.vt323(18))
                 .foregroundColor(primaryText)
             Spacer()
             Text("\(count) switches")
-                .font(.custom(pixelFont, size: 14))
-                .foregroundColor(Color(red: 0.85, green: 0.5, blue: 0.0))
+                .font(Theme.vt323(14))
+                .foregroundColor(Theme.orange)
             Text("~\(seconds / 60)m lost")
-                .font(.custom(pixelFont, size: 14))
-                .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2))
+                .font(Theme.vt323(14))
+                .foregroundColor(Theme.red)
         }
-        .glassCard(cornerRadius: 8, padding: 10)
+        .surfaceCard(padding: 10)
     }
 
     private func distractionRow(_ record: DistractionRecord) -> some View {
@@ -1723,16 +1757,16 @@ struct DashboardView: View {
                 .font(.system(size: 11))
                 .foregroundColor(tertiaryText)
             Text(record.type == .appSwitch ? "Switched to \(record.toApp)" : "Looked away")
-                .font(.custom(pixelFont, size: 15))
+                .font(Theme.vt323(15))
                 .foregroundColor(secondaryText)
             Spacer()
             Text(record.timestamp, style: .time)
-                .font(.custom(pixelFont, size: 13))
+                .font(Theme.vt323(13))
                 .foregroundColor(tertiaryText)
             if record.durationSeconds > 0 {
                 Text("\(record.durationSeconds)s")
-                    .font(.custom(pixelFont, size: 13))
-                    .foregroundColor(Color(red: 0.85, green: 0.2, blue: 0.2).opacity(0.7))
+                    .font(Theme.vt323(13))
+                    .foregroundColor(Theme.red.opacity(0.7))
             }
         }
         .padding(.horizontal, 8)
@@ -1777,15 +1811,6 @@ struct DashboardView: View {
         if score >= 80 { return Color(red: 0.15, green: 0.7, blue: 0.3) }
         if score >= 60 { return Color(red: 0.8, green: 0.65, blue: 0.0) }
         return Color(red: 0.85, green: 0.2, blue: 0.2)
-    }
-
-    private func categoryColor(_ cat: FocusTip.Category) -> Color {
-        switch cat {
-        case .pattern: return Color(red: 0.0, green: 0.55, blue: 0.7)
-        case .technique: return Color(red: 0.15, green: 0.65, blue: 0.3)
-        case .environment: return Color(red: 0.8, green: 0.5, blue: 0.0)
-        case .mindset: return Color(red: 0.5, green: 0.3, blue: 0.8)
-        }
     }
 
     // Stitch category pill colors — solid bg + ink border.

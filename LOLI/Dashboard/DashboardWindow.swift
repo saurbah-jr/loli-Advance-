@@ -3,6 +3,13 @@ import SwiftUI
 
 class DashboardWindowController {
     private var window: NSWindow?
+    private var closeObserver: NSObjectProtocol?
+
+    deinit {
+        if let obs = closeObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
 
     func show(sessionStore: SessionStore, detoxTracker: DetoxTracker, userProtocolStore: UserProtocolStore) {
         if let existing = window, existing.isVisible {
@@ -39,5 +46,19 @@ class DashboardWindowController {
         window.appearance = NSAppearance(named: .aqua)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window
+
+        // Release the window (and its NSHostingView + DashboardView tree) when the
+        // user closes it. Without this, the window stays in memory forever for a
+        // menu-bar app that may run for weeks.
+        if let existing = closeObserver {
+            NotificationCenter.default.removeObserver(existing)
+        }
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            self?.window = nil
+        }
     }
 }
